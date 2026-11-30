@@ -25,6 +25,22 @@ AI_API_KEY = os.getenv("AI_API_KEY", "ollama")
 AI_MODEL = os.getenv("AI_MODEL", "llama3")
 VISION_MODEL = os.getenv("VISION_MODEL", "llava")
 
+# Reasoning effort for reasoning-capable models (sent as `reasoning_effort`).
+# Leave unset/empty to omit the parameter entirely, which keeps compatibility
+# with models and servers that don't support it.
+VALID_AI_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
+AI_EFFORT = os.getenv("AI_EFFORT", "").strip().lower()
+if AI_EFFORT and AI_EFFORT not in VALID_AI_EFFORTS:
+    logger.warning(
+        f"AI_EFFORT={AI_EFFORT!r} is not one of {', '.join(VALID_AI_EFFORTS)}; "
+        "passing it through anyway."
+    )
+
+
+def reasoning_kwargs() -> dict:
+    """Extra request kwargs that apply the configured reasoning effort."""
+    return {"reasoning_effort": AI_EFFORT} if AI_EFFORT else {}
+
 client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY)
 
 
@@ -33,6 +49,7 @@ async def _call_llm(model: str, messages: list, **kwargs):
     Centralized LLM call helper that tracks statistics.
     """
     start_time = time.perf_counter()
+    kwargs = {**reasoning_kwargs(), **kwargs}
     try:
         response = await client.chat.completions.create(
             model=model, messages=messages, **kwargs
@@ -52,7 +69,7 @@ async def _call_llm(model: str, messages: list, **kwargs):
             )  # Estimated eval rate
 
             logger.debug(
-                f"LLM Statistics ({model}): "
+                f"LLM Statistics ({model}, effort={kwargs.get('reasoning_effort', 'default')}): "
                 f"Duration: {duration:.2f}s, "
                 f"Prompt Tokens: {prompt_tokens}, "
                 f"Completion Tokens: {completion_tokens}, "

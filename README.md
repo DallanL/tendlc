@@ -53,6 +53,14 @@ To keep your data private and avoid API costs, use local inference servers:
   - **Vision Model**: `qwen3.5:9b` or `gemma4:e4b` (Required for screenshot verification).
 - **vLLM**: Perfect for dual-GPU setups. Point `AI_BASE_URL` to your vLLM endpoint.
 
+### Reasoning Effort
+
+Set `AI_EFFORT` to control how much the model "thinks" before answering. It is sent as the `reasoning_effort` parameter on every request (audits, AI Assist, and the chat widget).
+
+- Accepted values: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` (support varies by model/provider).
+- Leave it empty to omit the parameter entirely — use this for models or servers that reject it.
+- Higher effort generally improves compliance judgements at the cost of latency and tokens.
+
 ### Debugging & Monitoring
 
 The portal includes detailed LLM statistics (duration, token counts, tokens/sec) for every call. To enable this output in your logs:

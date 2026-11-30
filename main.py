@@ -407,7 +407,8 @@ async def chat_stream(request: Request, message: Optional[str] = None):
                     {"role": "user", "content": message},
                 ],
                 stream=True,
-                stream_options={"include_usage": True}
+                stream_options={"include_usage": True},
+                **ai_utils.reasoning_kwargs(),
             )
             async for chunk in response:
                 # Handle usage if present in the final chunk
