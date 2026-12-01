@@ -368,10 +368,20 @@ async def analyze_opt_in_web_form(url: str, cta_flow: str):
         )
 
 
-async def assist_use_case(current_text: str):
+def _or_unknown(value: str) -> str:
+    return value.strip() or "Not provided"
+
+
+async def assist_use_case(
+    current_text: str, display_name: str, vertical: str, use_cases: list[str]
+):
     guidelines = _get_guidelines("campaign_content_guidelines.md")
     prompt = prompts.USE_CASE_ASSIST_PROMPT.format(
-        guidelines=guidelines, current_text=current_text
+        guidelines=guidelines,
+        current_text=_or_unknown(current_text),
+        display_name=_or_unknown(display_name),
+        vertical=_or_unknown(vertical),
+        use_cases=", ".join(use_cases) or "Not provided",
     )
     response = await _call_llm(
         model=AI_MODEL, messages=[{"role": "user", "content": prompt}]
@@ -410,9 +420,21 @@ async def assist_messages(
     return await _extract_json(content)
 
 
-async def assist_cta(current_text: str, display_name: str, website: str):
+async def assist_cta(
+    current_text: str,
+    display_name: str,
+    website: str,
+    privacy_policy_url: str,
+    terms_url: str,
+    description: str,
+):
     prompt = prompts.CTA_ASSIST_PROMPT.format(
-        display_name=display_name, website=website, current_text=current_text
+        display_name=_or_unknown(display_name),
+        website=_or_unknown(website),
+        privacy_policy_url=_or_unknown(privacy_policy_url),
+        terms_url=_or_unknown(terms_url),
+        description=_or_unknown(description),
+        current_text=_or_unknown(current_text),
     )
     response = await _call_llm(
         model=AI_MODEL, messages=[{"role": "user", "content": prompt}]

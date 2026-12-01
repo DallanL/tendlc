@@ -146,6 +146,9 @@ Act as a 10DLC Compliance Expert. Your goal is to IMPROVE and EXPAND the user's 
 
 BRAND NAME: {display_name}
 WEBSITE: {website}
+PRIVACY POLICY URL: {privacy_policy_url}
+TERMS & CONDITIONS URL: {terms_url}
+CAMPAIGN DESCRIPTION (for the message types): {description}
 CURRENT USER INPUT:
 {current_text}
 
@@ -158,7 +161,7 @@ INSTRUCTIONS:
    - "Message and data rates may apply."
    - "Message frequency varies."
    - "Reply HELP for help, STOP to cancel."
-   - Explicit links to the Privacy Policy and Terms of Service (use {website} as the base).
+   - Explicit links to the Privacy Policy ({privacy_policy_url}) and Terms & Conditions ({terms_url}). If a URL is "Not provided", use a clear placeholder such as [Privacy Policy URL].
 4. **COMPLIANCE CHECK**: Ensure the text explicitly states that consent is given only to {display_name}, will not be shared with third parties, and is NOT a condition of purchase.
 
 OUTPUT FORMAT:
@@ -173,13 +176,22 @@ SYSTEM_CHAT_PROMPT = (
 )
 
 USE_CASE_ASSIST_PROMPT = """
-Act as a 10DLC Compliance Expert. Improve and expand the following Use Case Description.
+Act as a 10DLC Compliance Expert. Improve and expand the user's Campaign Description so it passes TCR vetting.
+
+BRAND NAME: {display_name}
+VERTICAL: {vertical}
+SELECTED USE CASES: {use_cases}
 
 GUIDELINES:
 {guidelines}
 
-CURRENT DESCRIPTION:
+CURRENT DESCRIPTION (the user's draft; the primary source of truth):
 {current_text}
+
+CONTENT RULES:
+- Build on the user's draft: keep every message type, audience, and business detail they provided. Do NOT invent services, audiences, or message types that are not in the draft.
+- State clearly who sends the messages (the brand), who receives them (e.g., opted-in customers), and what kinds of messages they receive.
+- If the draft is "Not provided" or too short to work with, write the best description you can from the brand name, vertical, and selected use cases.
 
 OUTPUT INSTRUCTIONS:
 - Provide ONLY 2-5 professional sentences.

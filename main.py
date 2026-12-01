@@ -515,15 +515,37 @@ async def chat_stream(request: Request, message: Optional[str] = None):
 
 
 @app.post("/assist/use-case")
-async def assist_use_case_endpoint(use_case: str = Form("")):
-    return PlainTextResponse(await ai_utils.assist_use_case(use_case))
+async def assist_use_case_endpoint(request: Request):
+    form_data = await request.form()
+    return PlainTextResponse(
+        await ai_utils.assist_use_case(
+            current_text=str(form_data.get("description") or ""),
+            display_name=str(form_data.get("display_name") or ""),
+            vertical=str(form_data.get("vertical") or ""),
+            use_cases=[str(u) for u in form_data.getlist("selected_use_cases")],
+        )
+    )
 
 
 @app.post("/assist/cta")
 async def assist_cta_endpoint(
-    cta_flow: str = Form(""), display_name: str = Form(""), website: str = Form("")
+    cta_flow: str = Form(""),
+    display_name: str = Form(""),
+    website_url: str = Form(""),
+    privacy_policy_url: str = Form(""),
+    terms_and_conditions_url: str = Form(""),
+    description: str = Form(""),
 ):
-    return PlainTextResponse(await ai_utils.assist_cta(cta_flow, display_name, website))
+    return PlainTextResponse(
+        await ai_utils.assist_cta(
+            current_text=cta_flow,
+            display_name=display_name,
+            website=website_url,
+            privacy_policy_url=privacy_policy_url,
+            terms_url=terms_and_conditions_url,
+            description=description,
+        )
+    )
 
 
 @app.post("/assist/messages")

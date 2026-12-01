@@ -240,7 +240,7 @@
                         </label>
                         <button type="button" 
                                 hx-post="/assist/use-case" 
-                                hx-include="#campaign-desc"
+                                hx-include="#campaign-desc, #display-name, [name='vertical'], [name='selected_use_cases']"
                                 hx-swap="none"
                                 hx-on::after-request="if(event.detail.successful) document.getElementById('campaign-desc').value = event.detail.xhr.responseText"
                                 hx-indicator="#desc-assist-spinner"
@@ -328,7 +328,7 @@
                         </label>
                         <button type="button" 
                                 hx-post="/assist/cta" 
-                                hx-include="#display-name, [name='privacy_policy_url'], [name='terms_and_conditions_url'], #cta-flow, [name='subscriber_opt_in_keyword'], [name='subscriber_opt_out_keyword'], [name='subscriber_help_keyword']"
+                                hx-include="#display-name, [name='website_url'], [name='privacy_policy_url'], [name='terms_and_conditions_url'], #campaign-desc, #cta-flow, [name='subscriber_opt_in_keyword'], [name='subscriber_opt_out_keyword'], [name='subscriber_help_keyword']"
                                 hx-swap="none"
                                 hx-on::after-request="if(event.detail.successful) document.getElementById('cta-flow').value = event.detail.xhr.responseText"
                                 hx-indicator="#cta-assist-spinner"
