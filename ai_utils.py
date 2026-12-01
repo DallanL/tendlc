@@ -382,6 +382,7 @@ async def assist_use_case(current_text: str):
 async def assist_messages(
     display_name: str,
     vertical: str,
+    use_cases: list[str],
     description: str,
     opt_in: str,
     opt_out: str,
@@ -394,6 +395,7 @@ async def assist_messages(
         guidelines=guidelines,
         display_name=display_name,
         vertical=vertical,
+        use_cases=", ".join(use_cases) or "Not specified",
         description=description,
         opt_in_keyword=opt_in,
         opt_out_keyword=opt_out,

@@ -51,6 +51,16 @@ AGE_GATED_WARNING = (
 )
 
 
+# TCR accepts up to 5 sample messages. Each selected use case needs at least one
+# sample showcasing it, with a floor of 2. Mirrored in templates/index.html.
+MIN_SAMPLE_MESSAGES = 2
+MAX_SAMPLE_MESSAGES = 5
+
+
+def required_sample_count(num_use_cases: int) -> int:
+    return min(MAX_SAMPLE_MESSAGES, max(MIN_SAMPLE_MESSAGES, num_use_cases))
+
+
 def campaign_attribute_warnings(attrs: CampaignAttributes) -> List[str]:
     warnings = []
     if attrs.direct_lending:
@@ -314,6 +324,20 @@ async def evaluate_campaign(
         else:
             use_case_str = f"{'Mixed' if details.is_high_volume else 'Low Volume Mixed'} ({', '.join(details.selected_use_cases)})"
 
+        required_samples = required_sample_count(len(details.selected_use_cases))
+        if len(details.sample_messages) < required_samples:
+            campaign_tasks[task_id]["result"] = {
+                "status": "Rejected",
+                "feedback": (
+                    f"{len(details.selected_use_cases)} use case(s) selected, so at least "
+                    f"{required_samples} sample messages are required (one showcasing each "
+                    f"use case), but {len(details.sample_messages)} were provided."
+                ),
+                "warnings": campaign_attribute_warnings(details.attributes),
+            }
+            campaign_tasks[task_id]["progress"] = 100
+            return
+
         async def on_progress(status, progress):
             campaign_tasks[task_id]["status"] = status
             campaign_tasks[task_id]["progress"] = progress
@@ -513,10 +537,12 @@ async def assist_messages_endpoint(request: Request):
     help_kw = str(form_data.get("subscriber_help_keyword") or "HELP")
     embedded_link = str(form_data.get("embedded_link") or "no").upper()
     embedded_phone = str(form_data.get("embedded_phone") or "no").upper()
+    use_cases = [str(u) for u in form_data.getlist("selected_use_cases")]
 
     raw_json = await ai_utils.assist_messages(
         display_name,
         vertical,
+        use_cases,
         description,
         opt_in,
         opt_out,

@@ -8,6 +8,9 @@ Evaluate the proposed campaign use case and sample messages to ensure alignment,
 ### 1. Use Case Alignment
 * The sample messages must directly reflect the declared Use Case (e.g., 2FA, Customer Care, Marketing).
 * *Example Mismatch:* A "Customer Care" use case cannot contain sample messages offering "20% off your next purchase."
+* **One Sample Per Use Case:** Every selected use case MUST be showcased by at least one sample message. A campaign with 3 selected use cases (registered as Mixed / Low Volume Mixed) needs at least 3 samples, one demonstrating each use case. Opt-in, opt-out, and HELP responses do not count as samples.
+* **Sample Count:** At least 2 sample messages are always required, and TCR accepts at most 5. If more than 5 use cases are selected, some samples must showcase more than one use case — and the campaign should be reviewed to confirm every use case is genuinely needed.
+* **No Uncovered Content:** Samples must not contain content from a use case that was not selected (e.g., promotional offers require the Marketing use case).
 
 ### 2. Message Formatting (The "Linter" Rules)
 Every set of sample messages must demonstrate the following compliance markers:
@@ -55,5 +58,6 @@ The AI must cross-reference the selected "Campaign and Content Attributes" (Yes/
 ## Rejection Protocol
 If any standard is not met, mark the evaluation as `FAILED` and return specific remediation steps:
 * *Missing Brand Name:* "Update sample messages to clearly identify your brand (e.g., include 'from [Your Brand]')."
+* *Use Case Without Sample:* "Add a sample message that showcases the [Use Case] use case, or deselect it if the campaign will not send that type of message."
 * *Missing Opt-Out:* "Add mandatory opt-out language (e.g., 'Reply STOP to cancel') to the sample messages."
 * *SHAFT Violation:* "Remove all references to [Violating Content]. This category is strictly prohibited on 10DLC networks."

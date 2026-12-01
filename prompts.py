@@ -71,16 +71,19 @@ CAMPAIGN DATA:
 
 STRICT VALIDATION RULES:
 1. **Description Check**: Verify the Description explicitly states what the messages are and who the audience is. Reject if vague.
-2. **CTA Flow Check**: Verify the CTA / Message Flow is a clear, step-by-step instructional path (e.g., "1. User goes to site..."). Reject if it lacks a specific path.
-3. **Mandatory Disclosures Check**: Ensure the sample messages or CTA flow include "Message and data rates may apply" and "Message frequency varies" (or a specific frequency).
-4. **Attribute Cross-Check**:
+2. **Use Case Coverage**: Every selected use case must be showcased by at least one sample message (opt-in/opt-out/HELP responses do not count). Reject and name each use case that has no sample. Also reject if a sample contains content outside the selected use cases (e.g., promotional content without MARKETING selected).
+3. **CTA Flow Check**: Verify the CTA / Message Flow is a clear, step-by-step instructional path (e.g., "1. User goes to site..."). Reject if it lacks a specific path.
+4. **Mandatory Disclosures Check**: Ensure the sample messages or CTA flow include "Message and data rates may apply" and "Message frequency varies" (or a specific frequency).
+5. **Attribute Cross-Check**:
    - If 'Embedded Link' is YES, at least one sample message MUST contain a URL.
    - If 'Embedded Phone Number' is YES, at least one sample message MUST contain a phone number.
-5. **Prohibited Content Check**: Reject if the messages contain prohibited content (sex, hate, tobacco/vape, firearms, cannabis/CBD, payday or third-party lending, debt consolidation/credit repair, third-party debt collection, cryptocurrency, lead generation, MLM, phishing).
-6. **High-Risk Attribute Check**:
+6. **Prohibited Content Check**: Reject if the messages contain prohibited content (sex, hate, tobacco/vape, firearms, cannabis/CBD, payday or third-party lending, debt consolidation/credit repair, third-party debt collection, cryptocurrency, lead generation, MLM, phishing).
+7. **High-Risk Attribute Check**:
    - If 'affiliate_marketing' is true, the status MUST be 'Rejected': carriers do not accept affiliate marketing or lead-generation campaigns.
    - 'direct_lending' and 'age_gated' being true are ALLOWED and must NOT by themselves cause a rejection. Instead check consistency: direct lending content must be the brand's own (first-party) loan products; age-gated content must not be a prohibited category, and the CTA flow should describe an age-verification step (mention it in feedback if missing).
    - If the messages contain lending or age-restricted (e.g., alcohol) content but the matching attribute is false, reject and tell the user to set that attribute to Yes.
+
+Only report issues that are evident from the CAMPAIGN DATA above. Do NOT add generic reminders about requirements the data cannot show (e.g., how opt-outs are processed) unless the data contradicts them.
 
 Return ONLY a JSON object with 'status' (Approved/Rejected) and 'feedback'.
 Example: {{"status": "Approved", "feedback": "Criteria met."}}
@@ -190,6 +193,7 @@ Act as a 10DLC Compliance Expert. Generate exactly 5 distinct sample SMS message
 
 BRAND NAME: {display_name}
 VERTICAL: {vertical}
+SELECTED USE CASES (in order): {use_cases}
 CAMPAIGN DESCRIPTION: {description}
 OPT-IN KEYWORD: {opt_in_keyword}
 OPT-OUT KEYWORD: {opt_out_keyword}
@@ -208,6 +212,8 @@ CONDITIONAL RULES:
 2. If EMBEDDED PHONE ALLOWED is YES, you MAY include a contact phone number. If NO, do NOT include any phone numbers.
 3. Ensure every message starts with the Brand Name and ends with the mandatory help/stop disclosure exactly as formatted above.
 4. Ensure the content of the messages aligns with the VERTICAL and CAMPAIGN DESCRIPTION provided.
+5. Every SELECTED USE CASE must be showcased by at least one message. Message 1 must showcase the first use case, message 2 the second, and so on; use any remaining messages for additional realistic examples of the selected use cases. If more than 5 use cases are selected, combine use cases so all are covered.
+6. Do NOT include content outside the selected use cases (e.g., no promotional offers unless MARKETING is selected).
 
 OUTPUT INSTRUCTIONS:
 - Generate exactly 5 distinct messages.
