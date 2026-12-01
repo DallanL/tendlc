@@ -3,9 +3,11 @@ import json
 import re
 import httpx
 import base64
+import io
 import time
 import logging
 from bs4 import BeautifulSoup
+from pypdf import PdfReader
 from openai import AsyncOpenAI
 from dotenv import load_dotenv
 
@@ -97,80 +99,102 @@ def _get_guidelines(filename: str):
         return "Guidelines not found."
 
 
-async def scrape_privacy_policy(url: str):
-    logger.debug(f"Attempting to scrape URL: {url}")
-    headers = {
-        "User-Agent": "TendlcBot/1.0"
-    }
+# Upper bound on document text sent to the model (~50k tokens). Policies and
+# terms are far smaller than this; it only guards against pathological pages.
+MAX_DOC_CHARS = 200_000
+# Below this many non-whitespace characters a fetch is treated as unreadable
+# (JS-only page, bot challenge, empty PDF) rather than analyzed.
+MIN_DOC_CHARS = 200
+
+_NON_CONTENT_TAGS = ("script", "style", "noscript", "template", "svg")
+
+
+class ScrapeError(Exception):
+    """A document could not be fetched or yielded no readable text."""
+
+
+def _html_to_text(soup: BeautifulSoup) -> str:
+    for tag in soup(_NON_CONTENT_TAGS):
+        tag.decompose()
+    text = soup.get_text("\n")
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    return re.sub(r"\s*\n\s*", "\n", text).strip()
+
+
+def _pdf_to_text(data: bytes) -> str:
+    reader = PdfReader(io.BytesIO(data))
+    pages = [page.extract_text() or "" for page in reader.pages]
+    text = re.sub(r"[ \t\r\f\v]+", " ", "\n".join(pages))
+    return re.sub(r"\s*\n\s*", "\n", text).strip()
+
+
+def _response_to_text(response: httpx.Response) -> tuple[str, list[tuple[str, str]]]:
+    """Return (text, links) where links are (anchor text, href) pairs (empty for PDFs)."""
+    content_type = response.headers.get("content-type", "").lower()
+    if "application/pdf" in content_type or response.content[:5] == b"%PDF-":
+        try:
+            return _pdf_to_text(response.content), []
+        except Exception as e:
+            raise ScrapeError(f"Could not read the PDF at {response.url}: {e}")
+    soup = BeautifulSoup(response.text, "html.parser")
+    links = [(a.get_text(), str(a["href"])) for a in soup.find_all("a", href=True)]
+    return _html_to_text(soup), links
+
+
+def _find_privacy_link(links: list[tuple[str, str]], url: str) -> str:
+    for text, href in links:
+        if "privacy" in text.lower() and href:
+            if href.startswith("http"):
+                # Avoid wandering off to unrelated sites
+                return href if url.split("/")[2] in href else ""
+            base_url = "/".join(url.split("/")[:3])
+            return base_url + (href if href.startswith("/") else "/" + href)
+    return ""
+
+
+async def fetch_document_text(url: str, follow_privacy_link: bool = False) -> str:
+    """
+    Fetch a URL (HTML or PDF) and return its readable text.
+
+    With follow_privacy_link, a short page (e.g. a homepage) is replaced by the
+    page its "Privacy" link points to. Raises ScrapeError on failure.
+    """
+    logger.debug(f"Fetching document: {url}")
+    headers = {"User-Agent": "TendlcBot/1.0"}
     try:
         async with httpx.AsyncClient(
-            timeout=10.0, follow_redirects=True, headers=headers
+            timeout=15.0, follow_redirects=True, headers=headers
         ) as httpx_client:
             response = await httpx_client.get(url)
-            logger.debug(f"Initial response status: {response.status_code}")
-
             if response.status_code != 200:
-                logger.error(
-                    f"Failed to fetch URL {url}: Status {response.status_code}"
+                raise ScrapeError(
+                    f"Received HTTP status {response.status_code} while fetching {url}."
                 )
-                return f"Error: Received status code {response.status_code} while fetching the URL."
+            text, links = _response_to_text(response)
+            logger.debug(f"Extracted {len(text)} chars from {url}")
 
-            soup = BeautifulSoup(response.text, "html.parser")
-            initial_text = soup.get_text()
-
-            if len(initial_text) > 3000:
-                logger.debug(
-                    f"Page has substantial text ({len(initial_text)} chars). Using it directly."
-                )
-                return initial_text[:100000]
-
-            # Type-safe search for privacy link
-            policy_url = ""
-            for a in soup.find_all("a"):
-                text = a.get_text().lower()
-                if "privacy" in text:
-                    href = a.get("href")
-                    if href:
-                        policy_url = str(href)
-                        break
-
-            if policy_url:
-                # Basic domain check to avoid wandering off to unrelated sites
-                if (
-                    policy_url.startswith("http")
-                    and url.split("/")[2] not in policy_url
-                ):
-                    logger.debug(
-                        f"Privacy link points to external domain ({policy_url}). Skipping."
-                    )
-                else:
-                    logger.debug(f"Found likely privacy link: {policy_url}")
-                    if not policy_url.startswith("http"):
-                        base_url = "/".join(url.split("/")[:3])
-                        policy_url = base_url + (
-                            policy_url
-                            if policy_url.startswith("/")
-                            else "/" + policy_url
-                        )
-
-                    logger.debug(f"Scraping policy URL: {policy_url}")
+            if follow_privacy_link and links and len(text) < 3000:
+                policy_url = _find_privacy_link(links, url)
+                if policy_url:
+                    logger.debug(f"Following privacy link: {policy_url}")
                     policy_response = await httpx_client.get(policy_url)
-                    if policy_response.status_code != 200:
-                        logger.error(
-                            f"Failed to fetch policy URL {policy_url}: Status {policy_response.status_code}"
-                        )
-                        return initial_text[:100000]
-
-                    policy_soup = BeautifulSoup(policy_response.text, "html.parser")
-                    return policy_soup.get_text()[:100000]
-
-            logger.debug(
-                f"No privacy link found or link was invalid. Returning initial text (length: {len(initial_text)})"
-            )
-            return initial_text[:100000]
+                    if policy_response.status_code == 200:
+                        text, _ = _response_to_text(policy_response)
+                        url = policy_url
+    except ScrapeError:
+        raise
     except Exception as e:
-        logger.debug(f"Scrape Error: {str(e)}")
-        return f"Error scraping: {str(e)}"
+        raise ScrapeError(f"Could not fetch {url}: {e}")
+
+    if len("".join(text.split())) < MIN_DOC_CHARS:
+        raise ScrapeError(
+            f"The page at {url} returned little or no readable text. It may require "
+            "JavaScript or block automated access; try a direct link to the policy "
+            "page or its PDF."
+        )
+    if len(text) > MAX_DOC_CHARS:
+        logger.warning(f"Truncating {url} from {len(text)} to {MAX_DOC_CHARS} chars")
+    return text[:MAX_DOC_CHARS]
 
 
 async def _extract_json(text: str):
@@ -186,61 +210,39 @@ async def _extract_json(text: str):
         return text
 
 
-async def analyze_brand_compliance(website_text: str, on_progress=None):
-    return await _analyze_document(website_text, "Privacy Policy", on_progress)
-
-
-async def analyze_tos_compliance(website_text: str, on_progress=None):
-    return await _analyze_document(website_text, "Terms of Service", on_progress)
-
-
-async def _analyze_document(website_text: str, doc_type: str, on_progress=None):
-    chunk_size = 10000
-    chunks = [
-        website_text[i : i + chunk_size]
-        for i in range(0, len(website_text), chunk_size)
-    ]
-    total_chunks = len(chunks)
-    partial_findings = []
-
-    logger.debug(f"Analyzing {total_chunks} chunks of {doc_type} text...")
-
-    for i, chunk in enumerate(chunks):
-        if on_progress:
-            percent = int((i / (total_chunks + 1)) * 100)
-            await on_progress(
-                f"Analyzing {doc_type} section {i+1} of {total_chunks}...", percent
-            )
-
-        logger.debug(f"Analyzing {doc_type} chunk {i+1}/{total_chunks}...")
-        prompt = prompts.BRAND_SECTION_ANALYSIS_PROMPT.format(section_text=chunk)
-        try:
-            response = await _call_llm(
-                model=AI_MODEL, messages=[{"role": "user", "content": prompt}]
-            )
-            partial_findings.append(
-                f"--- {doc_type} Section {i+1} Finding ---\n{response.choices[0].message.content}"
-            )
-        except Exception as e:
-            logger.debug(f"Error analyzing {doc_type} chunk {i+1}: {e}")
-            partial_findings.append(
-                f"--- {doc_type} Section {i+1} Finding ---\nError during analysis."
-            )
-
-    if on_progress:
-        await on_progress(f"Synthesizing final {doc_type} judgement...", 90)
-
-    logger.debug(f"Synthesizing final {doc_type} judgement...")
-    guidelines = _get_guidelines("brand_identity_guidelines.md")
-    compiled_findings = "\n\n".join(partial_findings)
-
-    synthesis_prompt = prompts.BRAND_SYNTHESIS_PROMPT.format(
-        guidelines=guidelines, compiled_findings=compiled_findings
+async def analyze_brand_compliance(document_text: str, on_progress=None):
+    return await _analyze_document(
+        document_text,
+        "Privacy Policy",
+        prompts.PRIVACY_POLICY_ANALYSIS_PROMPT,
+        on_progress,
     )
+
+
+async def analyze_tos_compliance(document_text: str, on_progress=None):
+    return await _analyze_document(
+        document_text,
+        "Terms & Conditions",
+        prompts.TERMS_ANALYSIS_PROMPT,
+        on_progress,
+    )
+
+
+async def _analyze_document(
+    document_text: str, doc_type: str, prompt_template: str, on_progress=None
+):
+    if on_progress:
+        await on_progress(f"Analyzing full {doc_type}...", 20)
+
+    prompt = prompt_template.format(
+        guidelines=_get_guidelines("brand_identity_guidelines.md"),
+        document_text=document_text,
+    )
+    logger.debug(f"Analyzing {doc_type} ({len(document_text)} chars) in one call")
 
     try:
         response = await _call_llm(
-            model=AI_MODEL, messages=[{"role": "user", "content": synthesis_prompt}]
+            model=AI_MODEL, messages=[{"role": "user", "content": prompt}]
         )
         if on_progress:
             await on_progress(f"{doc_type} vetting complete", 100)
@@ -249,7 +251,7 @@ async def _analyze_document(website_text: str, doc_type: str, on_progress=None):
         return await _extract_json(content)
     except Exception as e:
         return json.dumps(
-            {"status": "Rejected", "feedback": f"{doc_type} synthesis error: {str(e)}"}
+            {"status": "Rejected", "feedback": f"{doc_type} analysis error: {str(e)}"}
         )
 
 
@@ -342,11 +344,16 @@ async def analyze_opt_in_image(image_bytes: bytes, cta_flow: str):
 
 async def analyze_opt_in_web_form(url: str, cta_flow: str):
     logger.debug(f"Analyzing opt-in web form at: {url}")
-    scraped_text = await scrape_privacy_policy(url)  # Reuse scraper
+    try:
+        scraped_text = await fetch_document_text(url)
+    except ScrapeError as e:
+        return json.dumps(
+            {"status": "Rejected", "feedback": f"Could not read the opt-in page: {e}"}
+        )
     guidelines = _get_guidelines("opt_in_consent_guidelines.md")
 
     prompt = prompts.WEB_FORM_OPT_IN_PROMPT.format(
-        cta_flow=cta_flow, scraped_text=scraped_text[:20000], guidelines=guidelines
+        cta_flow=cta_flow, scraped_text=scraped_text, guidelines=guidelines
     )
 
     try:

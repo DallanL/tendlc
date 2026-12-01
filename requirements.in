@@ -11,3 +11,4 @@ black
 ruff
 mypy
 markdown
+pypdf

@@ -136,8 +136,21 @@ async def evaluate_brand(
 
         for i, url in enumerate(urls):
             doc_type = "Privacy Policy" if i == 0 else "Terms & Conditions"
-            brand_tasks[task_id]["status"] = f"Scraping {doc_type}..."
-            website_text = await ai_utils.scrape_privacy_policy(url)
+            brand_tasks[task_id]["status"] = f"Fetching {doc_type}..."
+            try:
+                website_text = await ai_utils.fetch_document_text(
+                    url, follow_privacy_link=(i == 0)
+                )
+            except ai_utils.ScrapeError as e:
+                logger.debug(f"Fetch failed for {doc_type}: {e}")
+                brand_tasks[task_id]["results"].append(
+                    {
+                        "doc_type": doc_type,
+                        "status": "Rejected",
+                        "feedback": f"Could not read the {doc_type}: {e}",
+                    }
+                )
+                continue
 
             async def on_progress(status, progress):
                 total_progress = (i * 100 + progress) // len(urls)

@@ -1,37 +1,10 @@
-BRAND_SECTION_ANALYSIS_PROMPT = """
-Act as a 10DLC Compliance Auditor. Analyze the following SECTION of a website's Privacy Policy.
-
-Guidelines for this section:
-1. Look for clauses regarding Mobile/SMS data sharing.
-2. If you find a non-compliant or "Red Flag" clause (e.g., "we share data with partners"), you MUST QUOTE IT VERBATIM in your summary.
-3. Note if it explicitly states that mobile information will NOT be shared with third parties/affiliates for marketing/promotional purposes.
-4. Note if it explicitly states that text messaging originator opt-in data and consent will NOT be shared with any third parties (an exception for aggregators/text message service providers is acceptable). A general data-sharing clause without this SMS opt-in exclusion is a Red Flag.
-5. If a required 10DLC clause is MISSING entirely, note "MISSING: [Name of required clause]".
-
-SECTION TEXT:
-{section_text}
-
-Provide a concise summary of compliance findings for ONLY this section. Quote any problematic text exactly as it appears.
-"""
-
-BRAND_SYNTHESIS_PROMPT = """
-Act as a Senior 10DLC Compliance Officer. You have analyzed a Privacy Policy in multiple sections. 
-Below are the compiled findings from those sections, along with the Brand Identity Guidelines.
-
-BRAND IDENTITY GUIDELINES:
-{guidelines}
-
-COMPILED SECTION FINDINGS:
-{compiled_findings}
-
-Based on these findings, provide a final 10DLC compliance judgement.
-
+_POLICY_OUTPUT_RULES = """
 CRITICAL INSTRUCTION for "recommended_changes":
-- Each recommendation must follow the format: "[Original Text From Policy] => [New Compliant Text]".
-- The "[Original Text From Policy]" MUST be a verbatim quote or specific identifiable snippet found in the COMPILED SECTION FINDINGS. 
+- Each recommendation must follow the format: "[Original Text From Document] => [New Compliant Text]".
+- The "[Original Text From Document]" MUST be a verbatim quote from the DOCUMENT TEXT above.
 - Do NOT use placeholder or example text for the "a" side of the "a => b".
 - If a required clause is missing entirely, use "Missing: [Description]" for the "a" side.
-- Example: ["'We share your contact info with our affiliates for marketing' => 'Mobile information will not be shared with third parties/affiliates for marketing/promotional purposes. All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties.'"]
+- Only recommend a change that materially changes what the document says (adds a missing requirement, removes a non-compliant statement, or adds a recommended element). Do NOT recommend rewording text that is already compliant. If nothing needs changing, return an empty array.
 
 Return ONLY a JSON object with the following keys:
 - "status": "Approved" or "Rejected"
@@ -40,6 +13,46 @@ Return ONLY a JSON object with the following keys:
 
 Final JSON:
 """
+
+PRIVACY_POLICY_ANALYSIS_PROMPT = (
+    """
+Act as a Senior 10DLC Compliance Officer. Review the COMPLETE Privacy Policy below against the Brand Identity Guidelines (section 3, Privacy Policy).
+
+BRAND IDENTITY GUIDELINES:
+{guidelines}
+
+DOCUMENT TEXT (full Privacy Policy, extracted from the web page; may include some navigation text):
+{document_text}
+
+JUDGEMENT RULES:
+- Read the whole document. A required clause anywhere in the policy satisfies the requirement for the whole policy.
+- Judge by MEANING, not exact wording. A clause that conveys the required protection is compliant even if worded differently from the guidelines.
+- The standard carrier wording "All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties" is compliant as written. Never flag its "above categories" scope.
+- "Rejected" only when a required protection is missing or contradicted (e.g., the policy says it sells or shares mobile/opt-in data for marketing). Optional improvements must not cause a rejection.
+- When you cite policy text, quote it verbatim.
+"""
+    + _POLICY_OUTPUT_RULES
+)
+
+TERMS_ANALYSIS_PROMPT = (
+    """
+Act as a Senior 10DLC Compliance Officer. Review the COMPLETE Terms & Conditions document below against the Brand Identity Guidelines (section 4, SMS Terms & Conditions). Only the SMS / text messaging terms matter; ignore unrelated terms.
+
+BRAND IDENTITY GUIDELINES:
+{guidelines}
+
+DOCUMENT TEXT (full Terms & Conditions, extracted from the web page or PDF; may include some navigation text):
+{document_text}
+
+JUDGEMENT RULES:
+- Read the whole document. A required element anywhere in the document satisfies the requirement.
+- Judge by MEANING, not exact wording.
+- Do NOT require Privacy Policy clauses (data-sharing or opt-in data exclusions) here; those belong in the Privacy Policy.
+- "Rejected" only when a REQUIRED SMS terms element is missing or contradicted, or the document has no SMS/text messaging terms at all. Missing RECOMMENDED elements go in recommended_changes but must not cause a rejection.
+- When you cite document text, quote it verbatim.
+"""
+    + _POLICY_OUTPUT_RULES
+)
 
 CAMPAIGN_LINTER_PROMPT = """
 Act as a TCR (The Campaign Registry) Compliance Linter. 
