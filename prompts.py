@@ -5,7 +5,8 @@ Guidelines for this section:
 1. Look for clauses regarding Mobile/SMS data sharing.
 2. If you find a non-compliant or "Red Flag" clause (e.g., "we share data with partners"), you MUST QUOTE IT VERBATIM in your summary.
 3. Note if it explicitly states that mobile information will NOT be shared with third parties/affiliates for marketing/promotional purposes.
-4. If a required 10DLC clause is MISSING entirely, note "MISSING: [Name of required clause]".
+4. Note if it explicitly states that text messaging originator opt-in data and consent will NOT be shared with any third parties (an exception for aggregators/text message service providers is acceptable). A general data-sharing clause without this SMS opt-in exclusion is a Red Flag.
+5. If a required 10DLC clause is MISSING entirely, note "MISSING: [Name of required clause]".
 
 SECTION TEXT:
 {section_text}
@@ -30,7 +31,7 @@ CRITICAL INSTRUCTION for "recommended_changes":
 - The "[Original Text From Policy]" MUST be a verbatim quote or specific identifiable snippet found in the COMPILED SECTION FINDINGS. 
 - Do NOT use placeholder or example text for the "a" side of the "a => b".
 - If a required clause is missing entirely, use "Missing: [Description]" for the "a" side.
-- Example: ["'We share your contact info with our affiliates for marketing' => 'Mobile information will not be shared with third parties/affiliates for marketing/promotional purposes.'"]
+- Example: ["'We share your contact info with our affiliates for marketing' => 'Mobile information will not be shared with third parties/affiliates for marketing/promotional purposes. All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties.'"]
 
 Return ONLY a JSON object with the following keys:
 - "status": "Approved" or "Rejected"
@@ -42,7 +43,7 @@ Final JSON:
 
 CAMPAIGN_LINTER_PROMPT = """
 Act as a TCR (The Campaign Registry) Compliance Linter. 
-Analyze this SMS campaign for 2026 CTIA and TCR rules based on these guidelines:
+Analyze this SMS campaign against current CTIA Messaging Principles and carrier/TCR vetting rules based on these guidelines:
 
 {guidelines}
 
@@ -62,7 +63,11 @@ STRICT VALIDATION RULES:
 4. **Attribute Cross-Check**:
    - If 'Embedded Link' is YES, at least one sample message MUST contain a URL.
    - If 'Embedded Phone Number' is YES, at least one sample message MUST contain a phone number.
-5. **High-Risk Vertical/Attribute Check**: If 'Direct Lending', 'Affiliate Marketing', or 'Age-Gated Content' is YES, the status MUST be 'Rejected' with feedback that it requires manual human review due to high-risk content.
+5. **Prohibited Content Check**: Reject if the messages contain prohibited content (sex, hate, tobacco/vape, firearms, cannabis/CBD, payday or third-party lending, debt consolidation/credit repair, third-party debt collection, cryptocurrency, lead generation, MLM, phishing).
+6. **High-Risk Attribute Check**:
+   - If 'affiliate_marketing' is true, the status MUST be 'Rejected': carriers do not accept affiliate marketing or lead-generation campaigns.
+   - 'direct_lending' and 'age_gated' being true are ALLOWED and must NOT by themselves cause a rejection. Instead check consistency: direct lending content must be the brand's own (first-party) loan products; age-gated content must not be a prohibited category, and the CTA flow should describe an age-verification step (mention it in feedback if missing).
+   - If the messages contain lending or age-restricted (e.g., alcohol) content but the matching attribute is false, reject and tell the user to set that attribute to Yes.
 
 Return ONLY a JSON object with 'status' (Approved/Rejected) and 'feedback'.
 Example: {{"status": "Approved", "feedback": "Criteria met."}}
@@ -84,7 +89,8 @@ TASKS:
    - "Message frequency varies."
    - "Reply HELP for help, STOP to cancel."
    - Links to Privacy Policy and Terms of Service.
-3. **One-to-One Consent**: Ensure consent is granted specifically to the brand, not "partners".
+3. **Brand-Specific Consent**: Ensure consent is granted specifically to the brand, not "partners" or "affiliates" (consent cannot be shared with third parties).
+4. **Message Types**: Verify the consent language describes what kind of messages the consumer will receive.
 
 If the image does not logically match the described CTA flow, return "status": "Rejected" and "feedback": "Visual proof does not match the described Call-to-Action flow."
 
@@ -111,7 +117,8 @@ TASKS:
    - "Message frequency varies."
    - "Reply HELP for help, STOP to cancel."
    - Presence of links to Privacy Policy and Terms of Service.
-3. **Explicit Consent**: Ensure there is language indicating a checkbox or explicit action for SMS consent.
+   - A description of what kind of messages the consumer will receive.
+3. **Explicit Consent**: Ensure there is language indicating a checkbox or explicit action for SMS consent, granted to the brand only (not "partners" or "affiliates").
 
 If the page content does not match the described flow or lacks mandatory disclosures, return "status": "Rejected" and provide specific guidance on what text or elements are missing.
 
@@ -131,11 +138,12 @@ INSTRUCTIONS:
 2. **THE FLOW**: Rewrite the user's steps into a clear, numbered list. Be specific. If they mention a website, use the actual URL ({website}). 
 3. **THE DISCLOSURE**: Append a professionally written, verbatim disclosure that would be shown to the user at the point of opt-in. This disclosure MUST include:
    - "{display_name}" (The Brand Name)
+   - The type of messages the consumer will receive (e.g., appointment reminders, order updates, promotions), based on the user's input
    - "Message and data rates may apply."
    - "Message frequency varies."
    - "Reply HELP for help, STOP to cancel."
    - Explicit links to the Privacy Policy and Terms of Service (use {website} as the base).
-4. **COMPLIANCE CHECK**: Ensure the text explicitly states that consent is 1-to-1, intended only for {display_name}, and is NOT a condition of purchase.
+4. **COMPLIANCE CHECK**: Ensure the text explicitly states that consent is given only to {display_name}, will not be shared with third parties, and is NOT a condition of purchase.
 
 OUTPUT FORMAT:
 - Provide the numbered steps first.
@@ -217,7 +225,8 @@ Opt-Out Keyword: {opt_out_keyword}
 
 Requirements:
 1. Identify the Brand.
-2. Confirm no more messages will be sent after receiving {opt_out_keyword}.
+2. Confirm the user has been unsubscribed and no more messages will be sent.
+3. Do NOT include any marketing or promotional content.
 
 Return ONLY the message text.
 """

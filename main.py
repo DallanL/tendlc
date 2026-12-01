@@ -36,6 +36,30 @@ app = FastAPI()
 client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY)
 templates = Jinja2Templates(directory="templates")
 
+# Required warnings for restricted (allowed, but extra-scrutiny) campaign attributes.
+DIRECT_LENDING_WARNING = (
+    "Direct Lending is declared. Carriers allow this only for a lender messaging about its "
+    "own (first-party) loan products. Third-party loan offers, payday/short-term high-interest "
+    "loans, debt consolidation, and credit repair are prohibited. Expect additional vetting "
+    "scrutiny and be ready to show the brand is the licensed lender that collected consent."
+)
+AGE_GATED_WARNING = (
+    "Age-Gated Content is declared. The opt-in flow must include a real age-verification step "
+    "(e.g., date-of-birth entry, 21+ for alcohol), not just a self-declared checkbox, and messages "
+    "may only go to verified adults. Tobacco/vape, cannabis/CBD, and firearms remain prohibited "
+    "on 10DLC regardless of age gating. Expect additional vetting scrutiny."
+)
+
+
+def campaign_attribute_warnings(attrs: CampaignAttributes) -> List[str]:
+    warnings = []
+    if attrs.direct_lending:
+        warnings.append(DIRECT_LENDING_WARNING)
+    if attrs.age_gated:
+        warnings.append(AGE_GATED_WARNING)
+    return warnings
+
+
 # Background task states
 brand_tasks: Dict[str, Any] = {}
 campaign_tasks: Dict[str, Any] = {}
@@ -293,12 +317,16 @@ async def evaluate_campaign(
         )
 
         try:
-            campaign_tasks[task_id]["result"] = json.loads(result_raw)
+            result = json.loads(result_raw)
+            if not isinstance(result, dict):
+                raise ValueError("unexpected AI response shape")
         except Exception:
-            campaign_tasks[task_id]["result"] = {
+            result = {
                 "status": "Rejected",
                 "feedback": f"AI Error: {result_raw}",
             }
+        result["warnings"] = campaign_attribute_warnings(details.attributes)
+        campaign_tasks[task_id]["result"] = result
 
         campaign_tasks[task_id]["progress"] = 100
 
@@ -325,6 +353,7 @@ async def evaluate_campaign_status(request: Request, task_id: str):
                 "title": "Campaign Compliance Vetting",
                 "status": result.get("status", "Rejected"),
                 "feedback": result.get("feedback", "Review required."),
+                "warnings": result.get("warnings", []),
             },
         )
 

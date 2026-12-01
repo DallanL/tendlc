@@ -27,12 +27,12 @@ We use personal information collected via our Website for a variety of business 
 
 We strictly respect your SMS privacy. Any mobile phone number or consent data provided specifically for the purpose of receiving SMS/text messages from [Your Company Name] will remain strictly internal. We do not sell, rent, or trade your mobile phone number.
 
-*Note: The above restriction does not apply to text messaging originator opt-in data and consent; this information will not be shared with any third parties under any circumstances.*
+**All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties**, excluding aggregators and providers of the text message services that deliver our messages.
 
 ## 5. Your Consent and Opt-Out Rights
 By providing your mobile phone number, you explicitly consent to receive SMS communications from us regarding your account or services.
 
-**Opting Out:** You may opt-out of receiving SMS messages at any time by replying **STOP** to any message you receive from us. Upon receiving your STOP request, we will send one final confirmation message and cease sending you SMS messages. For assistance, reply **HELP**.
+**Opting Out:** You may opt-out of receiving SMS messages at any time by replying **STOP** to any message you receive from us. We also honor QUIT, END, REVOKE, OPT OUT, CANCEL, and UNSUBSCRIBE. Upon receiving your request, we may send one final confirmation message, and we will stop sending you SMS messages (opt-out requests are processed promptly, and no later than 10 business days). For assistance, reply **HELP**.
 
 ## 6. Security of Your Information
 We use administrative, technical, and physical security measures to help protect your personal information. While we have taken reasonable steps to secure the personal information you provide to us, please be aware that despite our efforts, no security measures are perfect or impenetrable.

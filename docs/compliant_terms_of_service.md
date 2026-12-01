@@ -15,7 +15,7 @@ By providing your mobile phone number, you are explicitly opting-in to receive S
 *   **Message frequency varies.** [Alternatively, specify frequency: e.g., "You will receive a maximum of 4 messages per month."]
 
 ## 4. How to Opt-Out (STOP)
-You can cancel the SMS service at any time. Just text **"STOP"** to the short code or long code that sent you the message. After you send the SMS message "STOP" to us, we will send you an SMS message to confirm that you have been unsubscribed. After this, you will no longer receive SMS messages from us. If you want to join again, just sign up as you did the first time and we will start sending SMS messages to you again.
+You can cancel the SMS service at any time. Just text **"STOP"** to the number that sent you the message. We also honor QUIT, END, REVOKE, OPT OUT, CANCEL, and UNSUBSCRIBE. Opt-out requests are processed promptly, and no later than 10 business days. After you send the SMS message "STOP" to us, we will send you an SMS message to confirm that you have been unsubscribed. After this, you will no longer receive SMS messages from us. If you want to join again, just sign up as you did the first time and we will start sending SMS messages to you again.
 
 ## 5. Getting Help (HELP)
 If you are experiencing issues with the messaging program you can reply with the keyword **"HELP"** for more assistance, or you can get help directly at [Support Email Address] or [Support Phone Number].

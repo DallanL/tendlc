@@ -15,11 +15,12 @@ Evaluate the brand's legal identity and web presence against The Campaign Regist
 
 ### 3. Privacy Policy & Terms of Service (CRITICAL)
 * **Presence:** The website must have a publicly accessible Privacy Policy and Terms of Service (ToS).
-* **Data Sharing Clause:** The Privacy Policy MUST explicitly state that mobile information will not be shared with third parties/affiliates for marketing/promotional purposes. 
-* **Prohibited Language:** If the policy contains phrases like "we sell your data," "we share your phone number with our partners for marketing," or lacks an SMS-specific exclusion in their general sharing clause, it is non-compliant.
+* **Data Sharing Clause:** The Privacy Policy MUST explicitly state that mobile information will not be shared with third parties/affiliates for marketing/promotional purposes.
+* **Opt-In Data Exclusion:** The Privacy Policy MUST state that text messaging originator opt-in data and consent will not be shared with any third parties (for any purpose). An exception for aggregators and providers of the text messaging service is acceptable. Standard wording: "All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties."
+* **Prohibited Language:** If the policy contains phrases like "we sell your data," "we share your phone number with our partners for marketing," or has a general data-sharing clause without an SMS opt-in data exclusion, it is non-compliant.
 
 ## Rejection Protocol
 If any standard is not met, mark the evaluation as `FAILED` and return specific remediation steps:
 * *PO Box found:* "Replace the PO Box with a valid physical business address."
 * *Website dead:* "Provide a live, functioning website URL that represents the brand."
-* *Privacy Policy non-compliant:* "Update the website's Privacy Policy to explicitly state that mobile phone numbers and SMS consent will not be shared with third parties or affiliates for marketing purposes."
+* *Privacy Policy non-compliant:* "Update the website's Privacy Policy to state: 'Mobile information will not be shared with third parties or affiliates for marketing or promotional purposes. All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties.'"
