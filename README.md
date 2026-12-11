@@ -56,6 +56,10 @@ Each brand gets:
 
 Content is versioned: saving creates a new immutable version, and publishing chooses which one is live. Every form submission stores the version and the exact consent text shown, plus time, IP, user agent and page, exportable as CSV. Data lives in SQLite at `DATABASE_PATH` (a Docker volume in `docker-compose.yml`).
 
+### Restricting the portal and admin to your network
+
+Set `ALLOWED_IPS` to a comma-separated list of IPs/CIDRs (e.g. `192.168.9.0/24`). The campaign portal, its API endpoints and `/admin` then return 404 unless the request comes **directly** from one of those addresses. Any request carrying reverse-proxy headers (`X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `X-Forwarded-Host`) is refused, so they are never reachable through the public domain even if the proxy's own IP is in range. The hosted pages under `/p/` and `/healthz` stay public. To reach the portal directly, publish a port (see the commented `ports:` in `docker-compose.yml`) and browse to `http://<server-lan-ip>:8000`.
+
 ## 🧠 LLM Integration
 
 The portal uses the OpenAI Python SDK and is model-agnostic. It can point to any local or remote provider that supports an OpenAI-compatible API.

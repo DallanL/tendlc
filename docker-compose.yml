@@ -5,6 +5,9 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
+    # Publish a port for direct LAN access to the portal/admin (see ALLOWED_IPS), e.g.:
+    # ports:
+    #   - "8000:8000"
     
     environment:
       - AI_BASE_URL=${AI_BASE_URL}
@@ -16,6 +19,7 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://${SERVICE_DOMAIN}}
       - DATABASE_PATH=/app/data/tendlc.db
+      - ALLOWED_IPS=${ALLOWED_IPS:-}
       - DOCKER_NETWORK=${DOCKER_NETWORK}
       - SERVICE_DOMAIN=${SERVICE_DOMAIN}
 

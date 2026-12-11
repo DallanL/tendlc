@@ -1,6 +1,6 @@
 .PHONY: lint format typecheck run all
 
-PYTHON_FILES := main.py ai_utils.py schemas.py prompts.py db.py hosted.py
+PYTHON_FILES := main.py ai_utils.py schemas.py prompts.py db.py hosted.py access.py
 
 lint:
 	ruff check $(PYTHON_FILES)

@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 from openai import AsyncOpenAI
 from dotenv import load_dotenv
 
+import access
 import ai_utils
 import db
 import hosted
@@ -40,6 +41,19 @@ templates = Jinja2Templates(directory="templates")
 
 db.init_db()
 app.include_router(hosted.router)
+
+
+@app.middleware("http")
+async def restrict_private_pages(request: Request, call_next):
+    blocked = access.check_access(request, access.ALLOWED_NETWORKS)
+    if blocked is not None:
+        return blocked
+    return await call_next(request)
+
+
+@app.get("/healthz", response_class=PlainTextResponse)
+async def healthz():
+    return "ok"
 
 # Required warnings for restricted (allowed, but extra-scrutiny) campaign attributes.
 DIRECT_LENDING_WARNING = (
