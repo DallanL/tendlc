@@ -293,7 +293,7 @@
                                     <input type="text" id="{{ id }}-keyword" name="{{ id }}_keyword" value="{{ def_keyword }}" class="col-span-1 rounded-md border-gray-300 shadow-sm sm:text-xs p-1 border" placeholder="Keyword">
                                     <button type="button" 
                                             hx-post="/assist/attribute-message/{{ id.replace('subscriber_', '') }}" 
-                                            hx-include="#display-name, #subscriber_opt_in-keyword, #subscriber_opt_out-keyword, #subscriber_help-keyword"
+                                            hx-include="#display-name, #subscriber_opt_in-keyword, #subscriber_opt_out-keyword, #subscriber_help-keyword, [name='contact_email'], [name='contact_phone'], [name='website_url']"
                                             hx-swap="none"
                                             hx-on::after-request="if(event.detail.successful) document.getElementById('{{ id }}-msg').value = event.detail.xhr.responseText"
                                             hx-indicator="#{{ id }}-assist-spinner"
@@ -399,8 +399,8 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 bg-gray-50 p-4 rounded-lg">
                         {% set other_attrs = [
                             ('number_pooling', 'Number Pooling', 'Required if you intend to add 50 or more phone numbers to this campaign. Note: Additional fees and vetting procedures apply.', 'High-volume customer support lines.'),
-                            ('direct_lending', 'Direct Lending', 'Campaign involves loan/credit offers.', 'Highly restricted vertical.'),
-                            ('embedded_link', 'Embedded Link', 'Messages contain clickable URLs.', 'Must be branded, no bit.ly.'),
+                            ('direct_lending', 'Direct Lending', 'Yes if the brand does any direct lending or loan arrangement, even if this campaign is not about loans.', 'Highly restricted vertical.'),
+                            ('embedded_link', 'Embedded Link', 'Messages contain clickable URLs. At least one sample must include one.', 'Use your own domain. No URL shorteners (bit.ly, tinyurl, etc.) or Google Drive links.'),
                             ('embedded_phone', 'Embedded Phone Number', 'Messages contain contact phone numbers.', 'Direct callback numbers.'),
                             ('affiliate_marketing', 'Affiliate Marketing', 'Promoting third-party products.', 'Highly restricted vertical.'),
                             ('age_gated', 'Age-Gated Content', 'Content requires age verification.', 'Alcohol, firearms, etc.')
@@ -523,6 +523,12 @@
                 <a href="/docs/compliant_terms_of_service" target="_blank" class="block w-full bg-white text-indigo-600 text-sm font-semibold py-2 px-3 rounded border border-indigo-200 hover:bg-indigo-600 hover:text-white transition text-center">
                     View Terms of Service Template
                 </a>
+            </div>
+            <div class="mt-4 pt-4 border-t border-indigo-200">
+                <p class="text-sm text-indigo-700 mb-2">No compliant pages on the brand's own site? Host a brand-specific privacy policy, SMS terms and contact form generated from this application.</p>
+                <button type="button" onclick="generateHostedPages()" class="w-full bg-indigo-600 text-white text-sm font-semibold py-2 px-3 rounded hover:bg-indigo-700 transition">
+                    Generate Hosted Pages
+                </button>
             </div>
         </div>
     </div>
@@ -693,6 +699,33 @@
         URL.revokeObjectURL(url);
     }
 
+    // Opens the hosted-pages editor (admin login required) prefilled from this application.
+    function generateHostedPages() {
+        saveFormData();
+        let data = {};
+        try { data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) { data = {}; }
+        if (!data.legal_name) {
+            alert('Fill in the Legal Business Name in Step 1 first.');
+            return;
+        }
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = '/admin/brands/from-campaign';
+        form.target = '_blank';
+        Object.entries(data).forEach(([name, value]) => {
+            (Array.isArray(value) ? value : [value]).forEach(v => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = v;
+                form.appendChild(input);
+            });
+        });
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+    }
+
     function clearSession() {
         if (confirm('Are you sure you want to clear all form data? This cannot be undone.')) {
             localStorage.removeItem(STORAGE_KEY);
@@ -707,6 +740,14 @@
 
         document.addEventListener('change', (e) => {
             if (e.target.name === 'selected_use_cases') updateSampleRequirements();
+        });
+
+        // The hosted-pages admin (another tab) can fill URLs and the CTA into this session.
+        window.addEventListener('storage', (e) => {
+            if (e.key === STORAGE_KEY) {
+                loadFormData();
+                updateSampleRequirements();
+            }
         });
         
         document.addEventListener('input', (e) => {

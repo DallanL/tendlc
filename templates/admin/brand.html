@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block content %}
+{% set has_unpublished = brand.published and brand.published_version_id != brand.current_version_id %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <div class="flex flex-wrap justify-between items-center gap-3">
+        <div>
+            <a href="/admin" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">&larr; All brands</a>
+            <h2 class="text-2xl font-bold text-gray-900 mt-1">{{ data.dba_name or data.legal_name }}</h2>
+            <p class="text-sm text-gray-500">{{ data.legal_name }} &middot; current version {{ current.version }}</p>
+        </div>
+        <div class="flex items-center gap-3">
+            {% if brand.published and not has_unpublished %}
+            <span class="text-green-700 bg-green-50 border border-green-200 px-3 py-1 rounded-full text-xs font-semibold">Published v{{ published.version }}</span>
+            {% elif has_unpublished %}
+            <span class="text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full text-xs font-semibold">Live: v{{ published.version }} · v{{ current.version }} not published</span>
+            {% else %}
+            <span class="text-gray-600 bg-gray-100 border border-gray-200 px-3 py-1 rounded-full text-xs font-semibold">Draft</span>
+            {% endif %}
+            <a href="/admin/brands/{{ brand.id }}/edit" class="bg-white border border-gray-300 text-sm font-semibold py-2 px-4 rounded hover:bg-gray-50">Edit</a>
+        </div>
+    </div>
+
+    <!-- Publish -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <h3 class="font-semibold text-indigo-800 mb-3">Publish</h3>
+        {% if not brand.published or has_unpublished %}
+        <p class="text-sm text-gray-600 mb-3">
+            Review the <a class="text-indigo-600 underline" href="/admin/brands/{{ brand.id }}/preview/privacy" target="_blank">privacy policy</a>,
+            <a class="text-indigo-600 underline" href="/admin/brands/{{ brand.id }}/preview/terms" target="_blank">SMS terms</a> and
+            <a class="text-indigo-600 underline" href="/admin/brands/{{ brand.id }}/preview/contact" target="_blank">contact form</a>
+            (version {{ current.version }}) with the customer before publishing. The privacy policy makes promises only the customer can keep.
+        </p>
+        <form method="post" action="/admin/brands/{{ brand.id }}/publish" class="space-y-3">
+            <label class="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="attest" value="yes" required class="mt-1 h-4 w-4 text-indigo-600 rounded">
+                <span>The customer reviewed these documents, confirms they are accurate, and agrees to follow them (including never sharing mobile opt-in data).</span>
+            </label>
+            <div class="flex flex-wrap gap-3 items-end">
+                <div class="flex-1 min-w-[16rem]">
+                    <label class="block text-xs font-medium text-gray-600" for="attested_by">Customer contact who approved</label>
+                    <input id="attested_by" name="attested_by" required placeholder="Name, title" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm p-2 border">
+                </div>
+                <button class="bg-indigo-600 text-white text-sm font-semibold py-2 px-4 rounded hover:bg-indigo-700">Publish version {{ current.version }}</button>
+            </div>
+        </form>
+        {% endif %}
+        {% if brand.published %}
+        <div class="flex flex-wrap justify-between items-center gap-3 {% if has_unpublished %}mt-4 pt-4 border-t{% endif %}">
+            <p class="text-sm text-gray-600">Version {{ published.version }} is live. Approved by {{ brand.attested_by }} on {{ brand.attested_at[:10] }}.</p>
+            <form method="post" action="/admin/brands/{{ brand.id }}/unpublish" onsubmit="return confirm('Take these pages offline? Any campaign pointing at them will fail review.')">
+                <button class="text-sm text-red-600 font-semibold hover:underline">Unpublish</button>
+            </form>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Links -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+            <h3 class="font-semibold text-indigo-800">Public URLs</h3>
+            <button type="button" onclick="sendToPortal(false)" class="text-xs font-semibold text-indigo-600 border border-indigo-200 rounded px-3 py-1 hover:bg-indigo-50">Fill these URLs into the portal</button>
+        </div>
+        {% if not brand.published %}<p class="text-xs text-amber-700">These return 404 until the brand is published.</p>{% endif %}
+        <dl class="grid grid-cols-1 md:grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt class="font-medium text-gray-600">Privacy Policy</dt><dd><a class="text-indigo-700 break-all hover:underline" href="{{ urls.privacy }}" target="_blank">{{ urls.privacy }}</a></dd>
+            <dt class="font-medium text-gray-600">SMS Terms</dt><dd><a class="text-indigo-700 break-all hover:underline" href="{{ urls.terms }}" target="_blank">{{ urls.terms }}</a></dd>
+            <dt class="font-medium text-gray-600">Contact form</dt><dd><a class="text-indigo-700 break-all hover:underline" href="{{ urls.contact }}" target="_blank">{{ urls.contact }}</a></dd>
+        </dl>
+    </section>
+
+    <!-- CTA -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+            <h3 class="font-semibold text-indigo-800">Suggested Call-to-Action / Message Flow</h3>
+            <div class="flex gap-2">
+                <button type="button" onclick="copyText('cta-text', this)" class="text-xs font-semibold text-gray-700 border border-gray-300 rounded px-3 py-1 hover:bg-gray-50">Copy</button>
+                <button type="button" onclick="sendToPortal(true)" class="text-xs font-semibold text-indigo-600 border border-indigo-200 rounded px-3 py-1 hover:bg-indigo-50">Use in portal (URLs + CTA)</button>
+            </div>
+        </div>
+        <p class="text-xs text-gray-500">Matches the hosted form exactly, so reviewers see the same disclosure on the live page. {{ cta | length }} / {{ max_cta_chars }} characters.</p>
+        {% if cta_too_long %}<p class="text-xs text-red-600">Longer than TCR's {{ max_cta_chars }}-character limit. Shorten the message type descriptions.</p>{% endif %}
+        <textarea id="cta-text" readonly rows="10" class="w-full text-sm font-mono bg-gray-50 rounded-md border border-gray-200 p-3">{{ cta }}</textarea>
+    </section>
+
+    <!-- Embed -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-3">
+        <h3 class="font-semibold text-indigo-800">Put the Form on the Customer's Website</h3>
+        <ol class="text-sm text-gray-700 list-decimal pl-5 space-y-2">
+            <li><strong>Link to it (simplest):</strong> add a "Contact us" or "Text us" button on their site pointing to the contact form URL above.</li>
+            <li><strong>Embed it:</strong> paste this snippet where the form should appear. It loads the hosted form in a frame that resizes itself, so the disclosure can't be edited and every consent is still recorded here. Allowed sites: <code class="text-xs bg-gray-100 px-1 rounded">{{ data.embed_domains or 'none set' }}</code>.</li>
+        </ol>
+        <div class="flex justify-end"><button type="button" onclick="copyText('embed-snippet', this)" class="text-xs font-semibold text-gray-700 border border-gray-300 rounded px-3 py-1 hover:bg-gray-50">Copy snippet</button></div>
+        <textarea id="embed-snippet" readonly rows="2" class="w-full text-sm font-mono bg-gray-50 rounded-md border border-gray-200 p-3">{{ embed_snippet }}</textarea>
+        <p class="text-xs text-gray-500">Use the hosted contact URL in the campaign's CTA even when the form is embedded: reviewers can always open it, while an embedded copy depends on the customer's site staying up.</p>
+    </section>
+
+    <!-- Consent text -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-3">
+        <h3 class="font-semibold text-indigo-800">Consent Checkboxes on the Form</h3>
+        {% for c in consents %}
+        <div class="text-sm bg-gray-50 border border-gray-200 rounded p-3"><span class="font-mono text-xs text-gray-400">{{ c.key }}</span><br>{{ c.text }}</div>
+        {% endfor %}
+    </section>
+
+    {% if marketing_confirmation %}
+    <section class="bg-amber-50 p-6 rounded-xl border border-amber-200 space-y-2">
+        <h3 class="font-semibold text-amber-900">Marketing Double Opt-In (required by Sangoma)</h3>
+        <p class="text-sm text-amber-900">The CTA says marketing subscribers must reply YES to a confirmation text before any marketing messages. This app only records consent: set up your texting platform to send this text to everyone with marketing consent, and send marketing only to those who reply YES.</p>
+        <div class="text-sm bg-white border border-amber-200 rounded p-3 font-mono">{{ marketing_confirmation }}</div>
+    </section>
+    {% endif %}
+
+    <!-- Submissions -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-3">
+        <div class="flex justify-between items-center">
+            <h3 class="font-semibold text-indigo-800">Form Submissions <span class="text-gray-400 font-normal text-sm">(latest 50)</span></h3>
+            <a href="/admin/brands/{{ brand.id }}/submissions.csv" class="text-xs font-semibold text-gray-700 border border-gray-300 rounded px-3 py-1 hover:bg-gray-50">Download all (CSV)</a>
+        </div>
+        {% if submissions %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="text-left text-gray-600 bg-gray-50">
+                    <tr><th class="px-3 py-2">Submitted (UTC)</th><th class="px-3 py-2">Name</th><th class="px-3 py-2">Contact</th><th class="px-3 py-2">SMS consent</th><th class="px-3 py-2">Ver.</th></tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for s in submissions %}
+                    <tr class="align-top">
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-500">{{ s.created_at[:16] | replace('T', ' ') }}</td>
+                        <td class="px-3 py-2">{{ s.first_name }} {{ s.last_name }}{% if s.message %}<div class="text-xs text-gray-500 max-w-xs">{{ s.message | truncate(120) }}</div>{% endif %}</td>
+                        <td class="px-3 py-2">{{ s.email }}<br>{{ s.phone }}</td>
+                        <td class="px-3 py-2">
+                            {% for c in s.consents %}
+                            <span class="inline-block text-xs px-2 py-0.5 rounded mb-1 {% if c.agreed %}bg-green-50 text-green-700{% else %}bg-gray-100 text-gray-500{% endif %}">{{ 'Marketing' if c.key == 'sms_marketing' else 'Service' }}: {{ 'yes' if c.agreed else 'no' }}</span>
+                            {% endfor %}
+                        </td>
+                        <td class="px-3 py-2">v{{ s.document_version }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-sm text-gray-500">No submissions yet.</p>
+        {% endif %}
+    </section>
+
+    <!-- Versions -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-3">
+        <h3 class="font-semibold text-indigo-800">Version History</h3>
+        <p class="text-xs text-gray-500">Versions are never changed or deleted. Each submission records the version its visitor saw.</p>
+        <ul class="text-sm divide-y divide-gray-100">
+            {% for v in versions %}
+            <li class="py-2 flex flex-wrap justify-between gap-2">
+                <span>Version {{ v.version }} <span class="text-gray-400">· {{ v.created_at[:16] | replace('T', ' ') }} UTC</span>{% if published and v.id == published.id %} <span class="text-green-700 text-xs font-semibold">LIVE</span>{% endif %}</span>
+                <span class="space-x-3 text-xs">
+                    <a class="text-indigo-600 hover:underline" target="_blank" href="/admin/brands/{{ brand.id }}/preview/privacy?version={{ v.version }}">Privacy</a>
+                    <a class="text-indigo-600 hover:underline" target="_blank" href="/admin/brands/{{ brand.id }}/preview/terms?version={{ v.version }}">Terms</a>
+                    <a class="text-indigo-600 hover:underline" target="_blank" href="/admin/brands/{{ brand.id }}/preview/contact?version={{ v.version }}">Form</a>
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+
+<script>
+    // Same localStorage key the portal uses; an open portal tab picks the change up.
+    const PORTAL_KEY = 'tendlc_session_v1';
+    const PORTAL_VALUES = {{ {
+        'privacy_policy_url': urls.privacy,
+        'terms_and_conditions_url': urls.terms,
+        'cta_flow': cta,
+    } | tojson }};
+
+    function sendToPortal(includeCta) {
+        let data = {};
+        try { data = JSON.parse(localStorage.getItem(PORTAL_KEY) || '{}'); } catch (e) { data = {}; }
+        data.privacy_policy_url = PORTAL_VALUES.privacy_policy_url;
+        data.terms_and_conditions_url = PORTAL_VALUES.terms_and_conditions_url;
+        if (includeCta) data.cta_flow = PORTAL_VALUES.cta_flow;
+        localStorage.setItem(PORTAL_KEY, JSON.stringify(data));
+        alert(includeCta
+            ? 'Privacy Policy URL, Terms URL and CTA filled into the portal.'
+            : 'Privacy Policy and Terms URLs filled into the portal.');
+    }
+
+    function copyText(id, button) {
+        const el = document.getElementById(id);
+        navigator.clipboard.writeText(el.value).then(() => {
+            const original = button.textContent;
+            button.textContent = 'Copied';
+            setTimeout(() => { button.textContent = original; }, 1500);
+        });
+    }
+</script>
+{% endblock %}

@@ -12,8 +12,15 @@ services:
       - AI_MODEL=${AI_MODEL}
       - VISION_MODEL=${VISION_MODEL}
       - AI_EFFORT=${AI_EFFORT:-}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://${SERVICE_DOMAIN}}
+      - DATABASE_PATH=/app/data/tendlc.db
       - DOCKER_NETWORK=${DOCKER_NETWORK}
       - SERVICE_DOMAIN=${SERVICE_DOMAIN}
+
+    volumes:
+      - tendlc_data:/app/data
 
     networks:
       - app_network
@@ -24,6 +31,9 @@ services:
       - "traefik.http.routers.tendlc.entrypoints=websecure"
       - "traefik.http.routers.tendlc.tls.certresolver=letsencrypt"
       - "traefik.http.services.tendlc.loadbalancer.server.port=8000"
+
+volumes:
+  tendlc_data:
 
 networks:
   app_network:

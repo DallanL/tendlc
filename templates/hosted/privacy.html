@@ -1,0 +1,77 @@
+{% extends "hosted/layout.html" %}
+{% block title %}Privacy Policy | {{ name }}{% endblock %}
+{% block content %}
+<h1>{{ name }} Privacy Policy</h1>
+<div class="meta">Effective {{ effective_date }}</div>
+
+<h2>1. Who We Are</h2>
+<p>
+    This Privacy Policy explains how {{ name }}{% if data.dba_name %} ({{ data.legal_name }}){% endif %}
+    ("we", "us", or "our") collects, uses, and protects personal information when you visit
+    {% if data.website_url %}<a href="{{ data.website_url }}">{{ data.website_url }}</a>{% else %}our website{% endif %},
+    contact us, or receive text messages from us.
+</p>
+
+<h2>2. Information We Collect</h2>
+<ul>
+    <li>Contact information you give us, such as your name, email address, mobile phone number, and the content of your message.</li>
+    <li>Records of your text messaging consent: the date and time, the consent language shown to you, and the page and IP address it was given from.</li>
+    <li>Information you share while communicating with us by phone, email, text message, or in person.</li>
+    <li>Basic technical information our servers log when you visit, such as your IP address and browser type.</li>
+</ul>
+
+<h2>3. How We Use Your Information</h2>
+<ul>
+    <li>To respond to your questions and requests.</li>
+    <li>To provide and service the products and services you ask for.</li>
+    <li>To send text messages you have agreed to receive (see section 5).</li>
+    <li>To keep records of your consent and opt-out requests.</li>
+    <li>To comply with the law and protect our rights.</li>
+</ul>
+
+<h2>4. How We Share Information</h2>
+<p>We do not sell or rent your personal information. We share it only:</p>
+<ul>
+    <li>With service providers who help us operate, such as website hosting and text message delivery providers. They may use it only to provide services to us.</li>
+    {% if data.other_sharing %}<li>{{ data.other_sharing }}</li>{% endif %}
+    <li>When required by law, or to protect the rights, property, or safety of our customers, us, or others.</li>
+</ul>
+<p>This section is subject to section 5. Your mobile number and text messaging consent are never shared as described above.</p>
+
+<h2>5. SMS / Text Messaging</h2>
+<p><strong>Mobile information will not be shared with third parties or affiliates for marketing or promotional purposes.</strong></p>
+<p><strong>All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties</strong>, excluding aggregators and providers of the text message services that deliver our messages.</p>
+<p>This section applies to this entire Privacy Policy and overrides anything in it to the contrary.</p>
+<p>
+    You can opt out of text messages at any time by replying <strong>STOP</strong> to any message from us.
+    We also honor {{ opt_out_keywords[1:] | join(', ') }}. Reply <strong>HELP</strong> for help.
+    See our <a href="{{ urls.terms }}">SMS Terms &amp; Conditions</a> for details.
+</p>
+
+<h2>6. Your Choices</h2>
+<ul>
+    <li>Opt out of text messages by replying STOP. Opt-outs are processed promptly, and no later than 10 business days.</li>
+    <li>Ask us to access, correct, or delete your personal information by contacting us (section 10). We may keep records we are required to keep by law, including records of your consent and opt-out requests.</li>
+</ul>
+
+<h2>7. Data Security and Retention</h2>
+<p>
+    We use reasonable administrative, technical, and physical safeguards to protect your information. No method of
+    transmission or storage is completely secure. We keep personal information only as long as needed for the purposes
+    above and to meet legal and record-keeping obligations.
+</p>
+
+<h2>8. Children</h2>
+<p>Our website and text messages are not directed to children under 13, and we do not knowingly collect their personal information.</p>
+
+<h2>9. Changes to This Policy</h2>
+<p>We may update this Privacy Policy. The effective date above shows when it was last changed.</p>
+
+<h2>10. Contact Us</h2>
+<ul>
+    <li>{{ data.legal_name }}{% if data.dba_name %} (doing business as {{ data.dba_name }}){% endif %}</li>
+    <li>Address: {{ data.address }}</li>
+    {% if data.support_email %}<li>Email: <a href="mailto:{{ data.support_email }}">{{ data.support_email }}</a></li>{% endif %}
+    {% if data.support_phone %}<li>Phone: {{ data.support_phone }}</li>{% endif %}
+</ul>
+{% endblock %}

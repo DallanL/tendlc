@@ -1,0 +1,69 @@
+{% extends "hosted/layout.html" %}
+{% block title %}SMS Terms &amp; Conditions | {{ name }}{% endblock %}
+{% block content %}
+<h1>{{ name }} SMS Terms &amp; Conditions</h1>
+<div class="meta">Effective {{ effective_date }}</div>
+
+<h2>1. Program Description</h2>
+<p>
+    {{ name }}{% if data.dba_name %} ({{ data.legal_name }}){% endif %} sends text messages to people who have
+    agreed to receive them.
+    {% if includes_service %}Messages include {{ data.service_message_types }}.{% endif %}
+    {% if includes_marketing %}If you separately agree to marketing messages, we may also send {{ data.marketing_message_types }}.{% endif %}
+</p>
+
+<h2>2. How to Opt In</h2>
+<ul>
+    <li>Check the text messaging consent box on our <a href="{{ urls.contact }}">contact form</a> and submit it. The box is optional and unchecked by default.</li>
+    {% if data.opt_in_keyword and data.sms_number %}<li>Text <strong>{{ data.opt_in_keyword }}</strong> to {{ data.sms_number }}.</li>{% endif %}
+</ul>
+{% if includes_marketing %}<p>Marketing messages are only sent after you confirm by replying <strong>YES</strong> to our confirmation text.</p>{% endif %}
+<p>Consent to receive text messages is not a condition of purchasing any goods or services.</p>
+
+<h2>3. Message Frequency</h2>
+<p>{{ data.frequency or 'Message frequency varies.' }}</p>
+
+<h2>4. Costs</h2>
+<p><strong>Message and data rates may apply.</strong> We do not charge for text messages, but your mobile carrier's message and data rates may apply. Contact your carrier for details about your plan.</p>
+
+<h2>5. How to Opt Out (STOP)</h2>
+<p>
+    <strong>Reply STOP to cancel</strong> at any time, to the number that sent you the message.
+    We also honor {{ opt_out_keywords[1:] | join(', ') }}. After you opt out, we will send one message confirming
+    you have been unsubscribed, and you will receive no further text messages from this program. Opt-outs are
+    processed promptly, and no later than 10 business days. To join again, opt in as you did the first time.
+</p>
+
+<h2>6. Getting Help (HELP)</h2>
+<p>
+    <strong>Reply HELP for help</strong> to any message from us.
+    {% if data.support_email or data.support_phone %}You can also contact us
+    {% if data.support_email %}at <a href="mailto:{{ data.support_email }}">{{ data.support_email }}</a>{% endif %}
+    {% if data.support_email and data.support_phone %} or {% endif %}
+    {% if data.support_phone %}by phone at {{ data.support_phone }}{% endif %}.{% endif %}
+</p>
+
+<h2>7. Carrier Liability</h2>
+<p>Carriers are not liable for delayed or undelivered messages.</p>
+
+<h2>8. Eligibility</h2>
+<p>By opting in, you confirm you are the account holder or authorized user of the mobile number you provided.</p>
+
+<h2>9. Privacy</h2>
+<p>
+    Your mobile number and text messaging consent will not be shared with any third parties, excluding aggregators
+    and providers of the text message services that deliver our messages. See our
+    <a href="{{ urls.privacy }}">Privacy Policy</a> for details.
+</p>
+
+<h2>10. Changes to These Terms</h2>
+<p>We may update these terms. The effective date above shows when they were last changed.</p>
+
+<h2>11. Contact</h2>
+<ul>
+    <li>{{ data.legal_name }}{% if data.dba_name %} (doing business as {{ data.dba_name }}){% endif %}</li>
+    <li>Address: {{ data.address }}</li>
+    {% if data.support_email %}<li>Email: <a href="mailto:{{ data.support_email }}">{{ data.support_email }}</a></li>{% endif %}
+    {% if data.support_phone %}<li>Phone: {{ data.support_phone }}</li>{% endif %}
+</ul>
+{% endblock %}

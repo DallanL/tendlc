@@ -1,0 +1,24 @@
+{% extends "hosted/layout.html" %}
+{% block title %}Thank you | {{ name }}{% endblock %}
+{% block content %}
+<h1>Thank you</h1>
+<p>We received your message and will be in touch soon.</p>
+{% if sms %}
+<p>
+    You agreed to receive text messages from {{ name }}. Reply <strong>STOP</strong> at any time to opt out, or
+    <strong>HELP</strong> for help. Message and data rates may apply.
+    {% if marketing %}Before we send any marketing texts, we'll text you to confirm. Reply <strong>YES</strong> to that message to start receiving them.{% endif %}
+    See our <a href="{{ urls.terms }}" target="_blank" rel="noopener">SMS Terms</a> and
+    <a href="{{ urls.privacy }}" target="_blank" rel="noopener">Privacy Policy</a>.
+</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if embed %}
+<script>
+    window.addEventListener("load", function () {
+        parent.postMessage({ tendlcHeight: document.documentElement.scrollHeight }, "*");
+    });
+</script>
+{% endif %}
+{% endblock %}

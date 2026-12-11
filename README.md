@@ -39,6 +39,23 @@ A lightweight, AI-powered portal for strict 2026 CTIA and TCR compliance vetting
    ```
    *The application is configured with Traefik labels for automated HTTPS and proxying.*
 
+## 🏠 Hosted Compliance Pages
+
+Many small businesses have no compliant privacy policy, SMS terms or opt-in form on their own site. The portal can host brand-specific versions of all three, generated from a completed application.
+
+1. Set `ADMIN_PASSWORD` (and `PUBLIC_BASE_URL`) in `.env`. The `/admin` area is disabled without a password.
+2. Fill out the application in the portal and click **Generate Hosted Pages**. Review the prefilled profile and save.
+3. Review the previews with the customer, record who approved them, and **Publish**.
+4. Use **Use in portal** to fill the Privacy Policy URL, Terms URL and a matching CTA into the application.
+
+Each brand gets:
+
+- `/p/{slug}/privacy`: a privacy policy with a dedicated SMS section that excludes opt-in data from all sharing.
+- `/p/{slug}/terms`: SMS terms with message types, frequency, rates, and STOP/HELP instructions for the brand's own program.
+- `/p/{slug}/contact`: a contact form with optional, unchecked SMS consent checkboxes (marketing is a separate checkbox). It can be linked to directly or embedded on the brand's site with a one-line script (`/p/{slug}/embed.js`), which loads it in a self-resizing frame.
+
+Content is versioned: saving creates a new immutable version, and publishing chooses which one is live. Every form submission stores the version and the exact consent text shown, plus time, IP, user agent and page, exportable as CSV. Data lives in SQLite at `DATABASE_PATH` (a Docker volume in `docker-compose.yml`).
+
 ## 🧠 LLM Integration
 
 The portal uses the OpenAI Python SDK and is model-agnostic. It can point to any local or remote provider that supports an OpenAI-compatible API.

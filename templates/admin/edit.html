@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% macro field(name, label, help='', type='text', required=false, placeholder='') %}
+<div>
+    <label class="block text-sm font-medium text-gray-700" for="{{ name }}">{{ label }}{% if required %} <span class="text-red-500">*</span>{% endif %}</label>
+    <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ data.get(name, '') }}" {% if required %}required{% endif %} placeholder="{{ placeholder }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border">
+    {% if help %}<p class="text-xs text-gray-500 mt-1">{{ help }}</p>{% endif %}
+</div>
+{% endmacro %}
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+    <div class="flex justify-between items-center">
+        <h2 class="text-2xl font-bold text-gray-900">{% if brand %}Edit {{ brand.legal_name }}{% else %}New Brand{% endif %}</h2>
+        <a href="{% if brand %}/admin/brands/{{ brand.id }}{% else %}/admin{% endif %}" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">Cancel</a>
+    </div>
+
+    {% if from_campaign %}
+    <div class="bg-indigo-50 border border-indigo-200 text-indigo-900 text-sm rounded-lg p-4">
+        Prefilled from the application in the portal{% if brand %} and merged with the saved profile for this brand{% endif %}.
+        Check every field: these become the public legal pages. Nothing is saved until you click Save.
+    </div>
+    {% endif %}
+
+    {% if errors %}
+    <div class="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg p-4">
+        <ul class="list-disc pl-5">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <form method="post" action="/admin/brands/save" class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-8">
+        {% if brand %}<input type="hidden" name="brand_id" value="{{ brand.id }}">{% endif %}
+
+        <section class="space-y-4">
+            <h3 class="font-semibold text-indigo-800 border-b pb-2">Business</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {{ field('legal_name', 'Legal business name', required=true) }}
+                {{ field('dba_name', 'DBA / brand name', 'The name subscribers know. Leave blank if the same as the legal name.') }}
+            </div>
+            {{ field('address', 'Physical address', 'Shown on every page. No PO Boxes.', required=true) }}
+            {{ field('website_url', 'Website', type='url', required=true, placeholder='https://example.com') }}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {{ field('support_email', 'Public support email', 'Shown publicly for HELP and privacy requests.', type='email') }}
+                {{ field('support_phone', 'Public support phone', 'Shown publicly.', type='tel') }}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h3 class="font-semibold text-indigo-800 border-b pb-2">Messaging Program</h3>
+            <div>
+                <span class="block text-sm font-medium text-gray-700">Use cases <span class="text-red-500">*</span></span>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-2 mt-2">
+                    {% for key, label in use_case_labels.items() %}
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="use_cases" value="{{ key }}" {% if key in data.get('use_cases', []) %}checked{% endif %} class="h-4 w-4 text-indigo-600 rounded"> {{ label }}</label>
+                    {% endfor %}
+                </div>
+                <p class="text-xs text-gray-500 mt-1">With Marketing plus any other use case, the form shows two separate consent checkboxes.</p>
+            </div>
+            {{ field('service_message_types', 'Account / service message types', 'Completes the sentence "…text messages from Brand about ___". Required unless Marketing is the only use case.', placeholder='policy service updates, renewal and payment reminders, and appointment scheduling') }}
+            {{ field('marketing_message_types', 'Marketing message types', 'Completes "…marketing text messages from Brand, such as ___". Required when Marketing is selected.', placeholder='insurance review offers and new coverage options') }}
+            {{ field('frequency', 'Message frequency', '"Message frequency varies." or a specific frequency, e.g. "Up to 4 messages per month."') }}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {{ field('sms_number', 'SMS number (optional)', 'Only needed for a text-to-join keyword.', type='tel') }}
+                {{ field('opt_in_keyword', 'Opt-in keyword (optional)', 'e.g. START or JOIN.') }}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h3 class="font-semibold text-indigo-800 border-b pb-2">Privacy &amp; Embedding</h3>
+            <div>
+                <label class="block text-sm font-medium text-gray-700" for="other_sharing">Other information sharing (optional)</label>
+                <textarea id="other_sharing" name="other_sharing" rows="2" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border" placeholder="With insurance companies we represent, to provide quotes and service your policies.">{{ data.get('other_sharing', '') }}</textarea>
+                <p class="text-xs text-gray-500 mt-1">Any sharing beyond service providers and legal requirements. The policy's SMS section still excludes mobile numbers and SMS consent from all sharing.</p>
+            </div>
+            {{ field('embed_domains', 'Sites allowed to embed the form', 'Space-separated domains, e.g. "example.com www.example.com". Other sites cannot frame the form.') }}
+        </section>
+
+        <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded-md hover:bg-indigo-700 font-bold">Save</button>
+        <p class="text-xs text-gray-500 text-center">Saving creates a new version. Published pages don't change until you publish it.</p>
+    </form>
+</div>
+{% endblock %}

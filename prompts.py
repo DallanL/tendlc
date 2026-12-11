@@ -16,7 +16,10 @@ Final JSON:
 
 PRIVACY_POLICY_ANALYSIS_PROMPT = (
     """
-Act as a Senior 10DLC Compliance Officer. Review the COMPLETE Privacy Policy below against the Brand Identity Guidelines (section 3, Privacy Policy).
+Act as a Senior 10DLC Compliance Officer. Review the COMPLETE Privacy Policy below against the Brand Identity Guidelines (section 3, Privacy Policy). Judge it the way a strict carrier reviewer would: reviewers skim for a clear, policy-wide SMS clause and reject when sharing language looks open-ended.
+
+BRAND BEING REGISTERED: {brand_name}
+BRAND WEBSITE: {website}
 
 BRAND IDENTITY GUIDELINES:
 {guidelines}
@@ -25,10 +28,11 @@ DOCUMENT TEXT (full Privacy Policy, extracted from the web page; may include som
 {document_text}
 
 JUDGEMENT RULES:
-- Read the whole document. A required clause anywhere in the policy satisfies the requirement for the whole policy.
-- Judge by MEANING, not exact wording. A clause that conveys the required protection is compliant even if worded differently from the guidelines.
-- The standard carrier wording "All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties" is compliant as written. Never flag its "above categories" scope.
-- "Rejected" only when a required protection is missing or contradicted (e.g., the policy says it sells or shares mobile/opt-in data for marketing). Optional improvements must not cause a rejection.
+- Judge WORDING by meaning: a clause that conveys the required protection is compliant even if worded differently from the guidelines. Do not recommend rewording a compliant, correctly placed clause.
+- Judge PLACEMENT strictly: identify the heading the SMS clauses appear under (quote it) and whether the policy has any SMS / text messaging heading at all. If the clauses appear only inside a jurisdiction-specific section (e.g., California/CCPA disclosures or a state-law table) → "Rejected".
+- Identify the policy's general information-sharing section. If it permits sharing with marketing/advertising companies, affiliates, agents/brokers, data aggregators, partners, or other companies, the SMS exclusion MUST be under its own clearly labeled SMS / Text Messaging heading. If it is only a sentence inside the sharing section, after tables, or elsewhere without such a heading → "Rejected" (reviewers miss it and reject with code 7103).
+- Check whether the policy names the BRAND BEING REGISTERED. If it is another company's policy (e.g., a parent, franchisor, or insurance carrier) that does not name the brand, say so in the feedback and recommend the brand publish its own policy with a dedicated SMS section.
+- "Rejected" when a required protection is missing, contradicted, or not policy-wide. Optional improvements alone must not cause a rejection.
 - When you cite policy text, quote it verbatim.
 """
     + _POLICY_OUTPUT_RULES
@@ -36,7 +40,9 @@ JUDGEMENT RULES:
 
 TERMS_ANALYSIS_PROMPT = (
     """
-Act as a Senior 10DLC Compliance Officer. Review the COMPLETE Terms & Conditions document below against the Brand Identity Guidelines (section 4, SMS Terms & Conditions). Only the SMS / text messaging terms matter; ignore unrelated terms.
+Act as a Senior 10DLC Compliance Officer. Review the COMPLETE Terms & Conditions document below against the Brand Identity Guidelines (section 4, SMS Terms & Conditions). Only the SMS / text messaging terms matter; ignore unrelated terms. Judge it the way a strict carrier reviewer would.
+
+BRAND BEING REGISTERED: {brand_name}
 
 BRAND IDENTITY GUIDELINES:
 {guidelines}
@@ -48,6 +54,9 @@ JUDGEMENT RULES:
 - Read the whole document. A required element anywhere in the document satisfies the requirement.
 - Judge by MEANING, not exact wording.
 - Do NOT require Privacy Policy clauses (data-sharing or opt-in data exclusions) here; those belong in the Privacy Policy.
+- The terms must cover the BRAND BEING REGISTERED's own messaging program. If they are another company's terms (e.g., a parent, franchisor, or insurance carrier) that do not name the brand → "Rejected"; recommend the brand publish its own SMS terms.
+- HELP and STOP must be explicit keyword instructions that apply to the brand's program (e.g., "Reply HELP for help. Reply STOP to cancel."). Instructions given only for other programs or short codes, "follow the opt-out instructions provided by that program", a support link alone, or a HELP mention buried in an FAQ do NOT satisfy this → "Rejected".
+- Message frequency must be stated for the brand's program ("Message frequency varies" or a specific frequency).
 - "Rejected" only when a REQUIRED SMS terms element is missing or contradicted, or the document has no SMS/text messaging terms at all. Missing RECOMMENDED elements go in recommended_changes but must not cause a rejection.
 - When you cite document text, quote it verbatim.
 """
@@ -66,14 +75,33 @@ CAMPAIGN DATA:
 - Use Case: {use_case}
 - Description: {description}
 - CTA / Message Flow: {cta_flow}
-- Sample Messages: {messages}
+- Sample Messages (OPT-IN / OPT-OUT / HELP entries are the registered keyword responses): {messages}
+- Opt-Out Keywords: {opt_out_keywords}
 - Content Attributes: {attributes}
+
+LINKED PAGES (text fetched from the URLs in the CTA / Message Flow; carrier reviewers open these same links):
+{linked_pages}
 
 STRICT VALIDATION RULES:
 1. **Description Check**: Verify the Description explicitly states what the messages are and who the audience is. Reject if vague.
 2. **Use Case Coverage**: Every selected use case must be showcased by at least one sample message (opt-in/opt-out/HELP responses do not count). Reject and name each use case that has no sample. Also reject if a sample contains content outside the selected use cases (e.g., promotional content without MARKETING selected).
-3. **CTA Flow Check**: Verify the CTA / Message Flow is a clear, step-by-step instructional path (e.g., "1. User goes to site..."). Reject if it lacks a specific path.
-4. **Mandatory Disclosures Check**: Ensure the sample messages or CTA flow include "Message and data rates may apply" and "Message frequency varies" (or a specific frequency).
+3. **CTA Flow Check**: Verify the CTA / Message Flow is a clear, step-by-step instructional path (e.g., "1. User goes to site..."). Reject if it lacks a specific path. For each opt-in method described, require what reviewers need:
+   - Website form: a direct link to the page with the form (a homepage link alone is not enough).
+   - Keyword: how consumers learn the keyword (a link to where it is advertised, or a screenshot).
+   - Verbal / point of sale: the script read to the consumer, and how they receive the Privacy Policy and Terms links.
+   - IVR: the phone number and the menu option that opts the caller in.
+   - Reject as forced opt-in if the CTA says the SMS consent checkbox is required, or that the form requires the phone number together with a consent checkbox.
+   - If MARKETING is a selected use case, the CTA must state that marketing texts are only sent after the consumer replies (e.g., YES) to a confirmation text (double opt-in), and include that text. Reject if missing.
+   - If the messages ask for donations, the disclosure must say so.
+4. **Mandatory Disclosures Check**: The consent disclosure shown at the point of opt-in (as described or quoted in the CTA) must include the brand name, the message types, "Message frequency varies" (or a specific frequency), "Message and data rates may apply", "Reply HELP for help", "Reply STOP to opt out" (or equivalent), and links to the Privacy Policy and Terms. A confirmation or first message sent after opt-in does NOT satisfy this on its own. Reject and list each missing item.
+4a. **Linked Pages Check** (only for pages under LINKED PAGES):
+   - If the CTA quotes a disclosure as shown on an opt-in page, check that the fetched page actually shows it (by meaning). If the page shows different consent language, reject and quote what the page actually says: reviewers judge the live page, not the CTA text.
+   - If a linked Terms & Conditions page lacks explicit "Reply HELP"/"Reply STOP" instructions and message frequency for THIS brand's program (instructions only for other programs or short codes do not count), or does not name the brand, reject: reviewers reject when the CTA's linked terms lack HELP instructions.
+4b. **Keyword Response Check** (the OPT-IN / OPT-OUT / HELP entries, when provided):
+   - OPT-IN must include the brand name, message frequency, "Message and data rates may apply", HELP instructions and STOP instructions.
+   - OPT-OUT must include the brand name and confirm no further messages will be sent, with no marketing content.
+   - HELP must include the brand name and a real support contact (email, phone number, or website). A placeholder like [email] is not a real contact.
+   - At least one regular sample message must include opt-out language (e.g., "Reply STOP to opt out").
 5. **Attribute Cross-Check**:
    - If 'Embedded Link' is YES, at least one sample message MUST contain a URL.
    - If 'Embedded Phone Number' is YES, at least one sample message MUST contain a phone number.
@@ -87,6 +115,25 @@ Only report issues that are evident from the CAMPAIGN DATA above. Do NOT add gen
 
 Return ONLY a JSON object with 'status' (Approved/Rejected) and 'feedback'.
 Example: {{"status": "Approved", "feedback": "Criteria met."}}
+"""
+
+WEBSITE_CONTENT_PROMPT = """
+Act as a 10DLC brand vetting reviewer. Carrier reviewers visit the brand's website and reject the campaign if the site contains prohibited content, even when the SMS messages do not mention it.
+
+BRAND BEING REGISTERED: {brand_name}
+WEBSITE URL: {website}
+
+WEBSITE TEXT (extracted from the homepage; may include navigation text):
+{document_text}
+
+CHECK:
+1. Prohibited content anywhere in the text (SHAFT-C and high-risk): sexual/adult content, hate, firearms/ammunition sales, tobacco/vape, cannabis/CBD/delta-8/kratom, payday or third-party lending, debt relief/consolidation/credit repair, third-party debt collection, gambling, cryptocurrency, lead generation, MLM. Alcohol is only acceptable with age gating. Mentions in an unrelated context (e.g., a policy covering a firearm collection under homeowners insurance) are not product sales: use judgement.
+2. Whether the site appears to belong to the brand being registered (names it, or clearly represents the same business). A parked domain, an unrelated business, or a site that only describes a parent company is a problem.
+
+Return ONLY a JSON object:
+- "status": "Approved" or "Rejected"
+- "feedback": what you found, quoting any problem text verbatim.
+- "recommended_changes": an array of short, specific fixes (empty if none).
 """
 
 VISION_OPT_IN_PROMPT = """
@@ -162,7 +209,9 @@ INSTRUCTIONS:
    - "Message frequency varies."
    - "Reply HELP for help, STOP to cancel."
    - Explicit links to the Privacy Policy ({privacy_policy_url}) and Terms & Conditions ({terms_url}). If a URL is "Not provided", use a clear placeholder such as [Privacy Policy URL].
-4. **COMPLIANCE CHECK**: Ensure the text explicitly states that consent is given only to {display_name}, will not be shared with third parties, and is NOT a condition of purchase.
+4. **COMPLIANCE CHECK**: Ensure the text explicitly states that consent is given only to {display_name}, will not be shared with third parties, and is NOT a condition of purchase. If a web form is used, state that the SMS consent checkbox is optional and unchecked by default, and link directly to the form page.
+5. **METHOD DETAILS**: For a keyword opt-in, say where the keyword is advertised. For verbal/in-person opt-in, include the script staff read. For IVR, give the phone number and menu option.
+6. **MARKETING DOUBLE OPT-IN**: If the description includes marketing or promotional messages, add a step stating that marketing texts are only sent after the consumer replies YES to a confirmation text, and include it, e.g.: "{display_name}: You recently agreed to receive marketing texts from us. Reply YES to confirm, or STOP to opt out. Msg & data rates may apply."
 
 OUTPUT FORMAT:
 - Provide the numbered steps first.
@@ -242,7 +291,7 @@ Help Keyword: {help_keyword}
 
 Requirements:
 1. Identify the Brand.
-2. Confirm the subscription for the specific keyword ({opt_in_keyword}).
+2. Confirm the subscription for the specific keyword ({opt_in_keyword}) and say what kind of messages they will receive.
 3. Mention "Message and data rates may apply" and "Message frequency varies".
 4. Provide {opt_out_keyword} and {help_keyword} instructions.
 
@@ -267,10 +316,13 @@ Act as a 10DLC Compliance Expert. Generate a compliant HELP response message.
 Brand Name: {display_name}
 Help Keyword: {help_keyword}
 Opt-Out Keyword: {opt_out_keyword}
+Support Email: {support_email}
+Support Phone: {support_phone}
+Website: {website}
 
 Requirements:
 1. Identify the Brand.
-2. Provide support contact info (email/link).
+2. Provide the real support contact info given above (email, phone, and/or website). Only use a bracketed placeholder such as [support email] if none is provided.
 3. Provide {opt_out_keyword} instructions.
 
 Return ONLY the message text.

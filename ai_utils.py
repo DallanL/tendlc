@@ -1,5 +1,6 @@
 import os
 import json
+import asyncio
 import re
 import httpx
 import base64
@@ -197,6 +198,10 @@ async def fetch_document_text(url: str, follow_privacy_link: bool = False) -> st
     return text[:MAX_DOC_CHARS]
 
 
+def _or_unknown(value: str) -> str:
+    return value.strip() or "Not provided"
+
+
 async def _extract_json(text: str):
     try:
         match = re.search(r"\{.*\}", text, re.DOTALL)
@@ -210,26 +215,37 @@ async def _extract_json(text: str):
         return text
 
 
-async def analyze_brand_compliance(document_text: str, on_progress=None):
+async def analyze_brand_compliance(
+    document_text: str, brand_name: str = "", website: str = "", on_progress=None
+):
     return await _analyze_document(
         document_text,
         "Privacy Policy",
         prompts.PRIVACY_POLICY_ANALYSIS_PROMPT,
         on_progress,
+        brand_name=_or_unknown(brand_name),
+        website=_or_unknown(website),
     )
 
 
-async def analyze_tos_compliance(document_text: str, on_progress=None):
+async def analyze_tos_compliance(
+    document_text: str, brand_name: str = "", on_progress=None
+):
     return await _analyze_document(
         document_text,
         "Terms & Conditions",
         prompts.TERMS_ANALYSIS_PROMPT,
         on_progress,
+        brand_name=_or_unknown(brand_name),
     )
 
 
 async def _analyze_document(
-    document_text: str, doc_type: str, prompt_template: str, on_progress=None
+    document_text: str,
+    doc_type: str,
+    prompt_template: str,
+    on_progress=None,
+    **prompt_fields: str,
 ):
     if on_progress:
         await on_progress(f"Analyzing full {doc_type}...", 20)
@@ -237,6 +253,7 @@ async def _analyze_document(
     prompt = prompt_template.format(
         guidelines=_get_guidelines("brand_identity_guidelines.md"),
         document_text=document_text,
+        **prompt_fields,
     )
     logger.debug(f"Analyzing {doc_type} ({len(document_text)} chars) in one call")
 
@@ -255,6 +272,108 @@ async def _analyze_document(
         )
 
 
+# Public URL shorteners carriers reject (paid/"premium" tiers included), plus
+# Google Drive links, which Sangoma also disallows. Not exhaustive.
+URL_SHORTENERS = (
+    "bit.ly", "bitly.com", "bc.vc", "budurl.com", "clicky.me", "goo.gl", "is.gd",
+    "lc.chat", "s2r.co", "soo.gd", "tiny.cc", "tinyurl.com", "ow.ly", "t.co",
+    "buff.ly", "rebrand.ly", "cutt.ly", "shorturl.at", "rb.gy", "t.ly", "tiny.one",
+    "drive.google.com",
+)
+# A registered opt-out keyword list must include one of these as a whole word.
+STANDARD_OPT_OUT_KEYWORDS = ("STOP", "UNSUBSCRIBE", "CANCEL", "END")
+
+
+def find_url_shorteners(texts: list[str]) -> list[str]:
+    """Shortener domains used in any of the texts (matched as the link's host)."""
+    found = []
+    for text in texts:
+        for match in re.finditer(
+            r"(?<![@\w.-])(?:https?://)?(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})(?=[/\s?#]|$)",
+            text or "",
+            re.I,
+        ):
+            host = match.group(1).lower()
+            if host in URL_SHORTENERS and host not in found:
+                found.append(host)
+    return found
+
+
+def opt_out_keyword_issue(keywords: str) -> str:
+    """Problem with the registered opt-out keywords, or "" if they are acceptable."""
+    entries = [k.strip().upper() for k in re.split(r"[,;\n]+", keywords or "") if k.strip()]
+    if not entries:
+        return "No opt-out keyword is registered. Register STOP (and ideally UNSUBSCRIBE, CANCEL, END)."
+    words = {w for entry in entries for w in entry.split()}
+    if not words & set(STANDARD_OPT_OUT_KEYWORDS):
+        run_together = [e for e in entries if " " not in e and any(
+            e.startswith(k) and e != k for k in STANDARD_OPT_OUT_KEYWORDS)]
+        if run_together:
+            return (
+                f"Opt-out keyword(s) {', '.join(run_together)} run words together. Separate "
+                "words with spaces (e.g., \"STOP MESSAGES\", not \"STOPMESSAGES\") and include STOP."
+            )
+        return (
+            f"Opt-out keywords ({', '.join(entries)}) must include STOP, UNSUBSCRIBE, "
+            "CANCEL, or END."
+        )
+    return ""
+
+
+async def analyze_website_content(document_text: str, brand_name: str, website: str):
+    prompt = prompts.WEBSITE_CONTENT_PROMPT.format(
+        document_text=document_text[:MAX_DOC_CHARS],
+        brand_name=_or_unknown(brand_name),
+        website=_or_unknown(website),
+    )
+    try:
+        response = await _call_llm(
+            model=AI_MODEL, messages=[{"role": "user", "content": prompt}]
+        )
+        return await _extract_json(response.choices[0].message.content or "{}")
+    except Exception as e:
+        return json.dumps(
+            {"status": "Rejected", "feedback": f"Website analysis error: {e}"}
+        )
+
+
+_URL_RE = re.compile(r"https?://[^\s<>\"'“”‘’()\[\]]+")
+MAX_LINKED_PAGES = 6
+
+
+def extract_urls(text: str) -> list[str]:
+    """URLs mentioned in free text, in order, without duplicates or trailing punctuation."""
+    urls: list[str] = []
+    for match in _URL_RE.findall(text or ""):
+        url = match.rstrip(".,;:!?")
+        if url not in urls:
+            urls.append(url)
+    return urls
+
+
+async def fetch_linked_pages(
+    urls: list[str],
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Fetch pages concurrently. Returns ([(url, text)], [(url, error)])."""
+
+    async def fetch(url: str) -> tuple[str, str, bool]:
+        try:
+            return url, await fetch_document_text(url), True
+        except ScrapeError as e:
+            return url, str(e), False
+
+    results = await asyncio.gather(*(fetch(u) for u in urls[:MAX_LINKED_PAGES]))
+    pages = [(u, t) for u, t, ok in results if ok]
+    failed = [(u, e) for u, e, ok in results if not ok]
+    return pages, failed
+
+
+def _format_linked_pages(pages: list[tuple[str, str]]) -> str:
+    if not pages:
+        return "None could be fetched. Do not assume anything about their content."
+    return "\n\n".join(f"=== {url} ===\n{text}" for url, text in pages)
+
+
 async def lint_campaign_messages(
     display_name: str,
     vertical: str,
@@ -264,6 +383,8 @@ async def lint_campaign_messages(
     messages: str,
     attributes: dict,
     on_progress=None,
+    linked_pages: list[tuple[str, str]] | None = None,
+    opt_out_keywords: str = "",
 ):
     if on_progress:
         await on_progress("Initializing campaign audit...", 10)
@@ -282,6 +403,8 @@ async def lint_campaign_messages(
         cta_flow=cta_flow,
         messages=messages,
         attributes=json.dumps(attributes),
+        linked_pages=_format_linked_pages(linked_pages or []),
+        opt_out_keywords=_or_unknown(opt_out_keywords),
     )
 
     if on_progress:
@@ -368,10 +491,6 @@ async def analyze_opt_in_web_form(url: str, cta_flow: str):
         )
 
 
-def _or_unknown(value: str) -> str:
-    return value.strip() or "Not provided"
-
-
 async def assist_use_case(
     current_text: str, display_name: str, vertical: str, use_cases: list[str]
 ):
@@ -443,7 +562,14 @@ async def assist_cta(
 
 
 async def assist_keyword_message(
-    type: str, display_name: str, opt_in: str, opt_out: str, help_kw: str
+    type: str,
+    display_name: str,
+    opt_in: str,
+    opt_out: str,
+    help_kw: str,
+    support_email: str = "",
+    support_phone: str = "",
+    website: str = "",
 ):
     if type == "opt_in":
         prompt_tmpl = prompts.OPT_IN_ASSIST_PROMPT
@@ -457,6 +583,9 @@ async def assist_keyword_message(
         opt_in_keyword=opt_in,
         opt_out_keyword=opt_out,
         help_keyword=help_kw,
+        support_email=_or_unknown(support_email),
+        support_phone=_or_unknown(support_phone),
+        website=_or_unknown(website),
     )
     response = await _call_llm(
         model=AI_MODEL, messages=[{"role": "user", "content": prompt}]

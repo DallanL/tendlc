@@ -1,0 +1,93 @@
+{% extends "hosted/layout.html" %}
+{% block title %}Contact {{ name }}{% endblock %}
+{% block head %}
+<style>
+    form { margin-top: 16px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+    label.field { display: block; font-weight: 600; font-size: 0.95rem; margin: 14px 0 4px; }
+    input[type=text], input[type=email], input[type=tel], textarea {
+        width: 100%; padding: 10px 12px; font: inherit; color: inherit;
+        border: 1px solid #d1d5db; border-radius: 8px; background: #fff;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .consent { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; font-size: 0.9rem; }
+    .consent input { margin-top: 4px; width: 18px; height: 18px; flex-shrink: 0; }
+    .policy-links { font-size: 0.9rem; margin: 10px 0 0 28px; }
+    .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+    button {
+        margin-top: 20px; padding: 12px 24px; font: inherit; font-weight: 600;
+        background: var(--accent); color: #fff; border: 0; border-radius: 8px; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    .errors { background: var(--error-bg); color: var(--error); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+    .errors ul { margin: 0; padding-left: 18px; }
+    .optional { color: var(--muted); font-weight: 400; }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Contact {{ name }}</h1>
+<p class="meta">Send us a message and we'll get back to you.{% if data.support_phone %} Prefer to call? {{ data.support_phone }}.{% endif %}</p>
+
+{% if errors %}
+<div class="errors" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<form method="post" action="{{ urls.contact }}{% if embed %}?embed=true{% endif %}" {% if preview %}onsubmit="alert('Preview only: publish the brand to accept submissions.'); return false;"{% endif %}>
+    <input type="hidden" name="page_url" value="{{ values.page_url or page_url }}">
+    <div class="hp" aria-hidden="true">
+        <label>Company website <input type="text" name="company_website" tabindex="-1" autocomplete="off"></label>
+    </div>
+
+    <div class="row">
+        <div>
+            <label class="field" for="first_name">First name</label>
+            <input type="text" id="first_name" name="first_name" required autocomplete="given-name" value="{{ values.first_name }}">
+        </div>
+        <div>
+            <label class="field" for="last_name">Last name</label>
+            <input type="text" id="last_name" name="last_name" required autocomplete="family-name" value="{{ values.last_name }}">
+        </div>
+    </div>
+    <div class="row">
+        <div>
+            <label class="field" for="email">Email</label>
+            <input type="email" id="email" name="email" autocomplete="email" value="{{ values.email }}">
+        </div>
+        <div>
+            <label class="field" for="phone">Mobile phone</label>
+            <input type="tel" id="phone" name="phone" autocomplete="tel" value="{{ values.phone }}" aria-describedby="phone-note">
+        </div>
+    </div>
+    <p id="phone-note" class="meta" style="margin: 6px 0 0; font-size: 0.85rem;">We'll only text you if you check a text message box below. Otherwise we'll use your number just to call you about your request.</p>
+    <label class="field" for="message">How can we help? <span class="optional">(optional)</span></label>
+    <textarea id="message" name="message" maxlength="2000">{{ values.message }}</textarea>
+
+    {% for c in consents %}
+    <label class="consent">
+        <input type="checkbox" name="{{ c.key }}" value="yes" {% if values.agreed and c.key in values.agreed %}checked{% endif %}>
+        <span>{{ c.text }}</span>
+    </label>
+    {% endfor %}
+    <p class="policy-links">
+        <a href="{{ urls.privacy }}" target="_blank" rel="noopener">Privacy Policy</a> &middot;
+        <a href="{{ urls.terms }}" target="_blank" rel="noopener">SMS Terms &amp; Conditions</a>
+    </p>
+
+    <button type="submit">Submit</button>
+</form>
+{% endblock %}
+{% block scripts %}
+{% if embed %}
+<script>
+    (function () {
+        function report() {
+            parent.postMessage({ tendlcHeight: document.documentElement.scrollHeight }, "*");
+        }
+        window.addEventListener("load", report);
+        if (window.ResizeObserver) new ResizeObserver(report).observe(document.body);
+    })();
+</script>
+{% endif %}
+{% endblock %}

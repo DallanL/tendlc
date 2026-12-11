@@ -17,6 +17,8 @@ from openai import AsyncOpenAI
 from dotenv import load_dotenv
 
 import ai_utils
+import db
+import hosted
 import prompts
 from schemas import CampaignDetails, CampaignAttributes
 
@@ -36,12 +38,17 @@ app = FastAPI()
 client = AsyncOpenAI(base_url=AI_BASE_URL, api_key=AI_API_KEY)
 templates = Jinja2Templates(directory="templates")
 
+db.init_db()
+app.include_router(hosted.router)
+
 # Required warnings for restricted (allowed, but extra-scrutiny) campaign attributes.
 DIRECT_LENDING_WARNING = (
     "Direct Lending is declared. Carriers allow this only for a lender messaging about its "
     "own (first-party) loan products. Third-party loan offers, payday/short-term high-interest "
     "loans, debt consolidation, and credit repair are prohibited. Expect additional vetting "
-    "scrutiny and be ready to show the brand is the licensed lender that collected consent."
+    "scrutiny and be ready to show the brand is the licensed lender that collected consent. "
+    "Keep it set to Yes whenever the brand does any direct lending or loan arrangement, even "
+    "if this campaign's messages are not about loans."
 )
 AGE_GATED_WARNING = (
     "Age-Gated Content is declared. The opt-in flow must include a real age-verification step "
@@ -59,6 +66,17 @@ MAX_SAMPLE_MESSAGES = 5
 
 def required_sample_count(num_use_cases: int) -> int:
     return min(MAX_SAMPLE_MESSAGES, max(MIN_SAMPLE_MESSAGES, num_use_cases))
+
+
+def unreachable_page_warning(url: str, error: str) -> str:
+    return (
+        f"Could not open {url} ({error}) so it was not checked. Carrier reviewers "
+        "open every link in the CTA: make sure it is publicly reachable and that the "
+        "live page shows the same disclosure your CTA describes (brand name, message "
+        "types, message frequency, message and data rates, Reply HELP / Reply STOP, "
+        "and Privacy Policy and Terms links). Linked terms must include HELP and STOP "
+        "instructions for this brand's program."
+    )
 
 
 def campaign_attribute_warnings(attrs: CampaignAttributes) -> List[str]:
@@ -167,12 +185,15 @@ async def evaluate_brand(
                 brand_tasks[task_id]["status"] = f"[{doc_type}] {status}"
                 brand_tasks[task_id]["progress"] = total_progress
 
-            func = (
-                ai_utils.analyze_brand_compliance
-                if i == 0
-                else ai_utils.analyze_tos_compliance
-            )
-            result_raw = await func(website_text, on_progress)
+            brand_name = legal_name + (f" (DBA {dba_name})" if dba_name else "")
+            if i == 0:
+                result_raw = await ai_utils.analyze_brand_compliance(
+                    website_text, brand_name, website_url, on_progress
+                )
+            else:
+                result_raw = await ai_utils.analyze_tos_compliance(
+                    website_text, brand_name, on_progress
+                )
 
             try:
                 result = json.loads(result_raw)
@@ -191,6 +212,31 @@ async def evaluate_brand(
                         "feedback": f"Error: {e}",
                     }
                 )
+
+        brand_tasks[task_id]["status"] = "Checking website content..."
+        brand_name = legal_name + (f" (DBA {dba_name})" if dba_name else "")
+        try:
+            site_text = await ai_utils.fetch_document_text(website_url)
+            site_raw = await ai_utils.analyze_website_content(
+                site_text, brand_name, website_url
+            )
+            try:
+                site_result = json.loads(site_raw)
+                if not isinstance(site_result, dict):
+                    raise ValueError("unexpected AI response shape")
+            except Exception as e:
+                site_result = {"status": "Rejected", "feedback": f"AI error: {e}"}
+        except ai_utils.ScrapeError as e:
+            site_result = {
+                "status": "Not Checked",
+                "feedback": (
+                    f"Could not read the website ({e}). Reviewers will visit it: make sure "
+                    "it is public, clearly represents this brand, and has no prohibited "
+                    "content (SHAFT-C, high-risk financial, gambling, crypto) anywhere on it."
+                ),
+            }
+        site_result["doc_type"] = "Website Content"
+        brand_tasks[task_id]["results"].append(site_result)
 
         brand_tasks[task_id]["progress"] = 100
         logger.debug(f"Brand analysis task {task_id} completed.")
@@ -342,6 +388,11 @@ async def evaluate_campaign(
             campaign_tasks[task_id]["status"] = status
             campaign_tasks[task_id]["progress"] = progress
 
+        await on_progress("Fetching pages linked in the CTA...", 5)
+        linked_pages, failed_pages = await ai_utils.fetch_linked_pages(
+            ai_utils.extract_urls(details.cta_flow)
+        )
+
         result_raw = await ai_utils.lint_campaign_messages(
             details.display_name,
             details.vertical,
@@ -351,6 +402,8 @@ async def evaluate_campaign(
             "\n---\n".join(all_msgs),
             details.attributes.model_dump(),
             on_progress,
+            linked_pages,
+            details.attributes.opt_out_keyword or "",
         )
 
         try:
@@ -362,7 +415,27 @@ async def evaluate_campaign(
                 "status": "Rejected",
                 "feedback": f"AI Error: {result_raw}",
             }
-        result["warnings"] = campaign_attribute_warnings(details.attributes)
+        # Rule checks that don't need the model; they override an AI approval.
+        rule_issues = []
+        shorteners = ai_utils.find_url_shorteners(
+            details.sample_messages + [details.embedded_link_sample or ""]
+        )
+        if shorteners:
+            rule_issues.append(
+                f"URL shortener(s) not allowed: {', '.join(shorteners)}. Use full links on "
+                "your own branded domain."
+            )
+        if details.attributes.subscriber_opt_out:
+            issue = ai_utils.opt_out_keyword_issue(details.attributes.opt_out_keyword or "")
+            if issue:
+                rule_issues.append(issue)
+        if rule_issues:
+            result["status"] = "Rejected"
+            result["feedback"] = " ".join(rule_issues + [str(result.get("feedback", ""))]).strip()
+
+        result["warnings"] = campaign_attribute_warnings(details.attributes) + [
+            unreachable_page_warning(url, error) for url, error in failed_pages
+        ]
         campaign_tasks[task_id]["result"] = result
 
         campaign_tasks[task_id]["progress"] = 100
@@ -413,7 +486,14 @@ async def assist_attribute_message(request: Request, attr_type: str):
     opt_out = str(form_data.get("subscriber_opt_out_keyword") or "STOP")
     help_kw = str(form_data.get("subscriber_help_keyword") or "HELP")
     message = await ai_utils.assist_keyword_message(
-        attr_type, display_name, opt_in, opt_out, help_kw
+        attr_type,
+        display_name,
+        opt_in,
+        opt_out,
+        help_kw,
+        support_email=str(form_data.get("contact_email") or ""),
+        support_phone=str(form_data.get("contact_phone") or ""),
+        website=str(form_data.get("website_url") or ""),
     )
     return PlainTextResponse(message)
 

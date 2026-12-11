@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-900">Hosted Compliance Pages</h2>
+            <p class="text-sm text-gray-500">Privacy policy, SMS terms and contact form hosted for each brand.</p>
+        </div>
+        <div class="flex gap-3">
+            <a href="/" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium py-2">Back to Portal</a>
+            <a href="/admin/brands/new" class="bg-indigo-600 text-white text-sm font-semibold py-2 px-4 rounded hover:bg-indigo-700">New Brand</a>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        {% if brands %}
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-left text-gray-600">
+                <tr>
+                    <th class="px-4 py-3 font-semibold">Brand</th>
+                    <th class="px-4 py-3 font-semibold">Status</th>
+                    <th class="px-4 py-3 font-semibold">Submissions</th>
+                    <th class="px-4 py-3 font-semibold">Updated (UTC)</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for b in brands %}
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3"><a href="/admin/brands/{{ b.id }}" class="text-indigo-700 font-medium hover:underline">{{ b.legal_name }}</a><div class="text-xs text-gray-400">/p/{{ b.slug }}</div></td>
+                    <td class="px-4 py-3">
+                        {% if b.published %}
+                            {% if b.published_version_id != b.current_version_id %}
+                            <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-xs font-semibold">Published · unpublished changes</span>
+                            {% else %}
+                            <span class="text-green-700 bg-green-50 px-2 py-0.5 rounded text-xs font-semibold">Published</span>
+                            {% endif %}
+                        {% else %}
+                        <span class="text-gray-600 bg-gray-100 px-2 py-0.5 rounded text-xs font-semibold">Draft</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3">{{ b.submission_count }}</td>
+                    <td class="px-4 py-3 text-gray-500">{{ b.updated_at[:16] | replace('T', ' ') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="p-6 text-sm text-gray-500">No brands yet. Use "Generate Hosted Pages" in the portal, or create one here.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
